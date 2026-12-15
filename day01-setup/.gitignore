@@ -1,0 +1,41 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments & package manager caches
+.venv/
+venv/
+ENV/
+env/
+.uv/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# Environment variables & secrets (NEVER commit real API keys like NVIDIA_API_KEY)
+.env
+.env.*
+!.env.example
+
+# Build & distribution artifacts
+build/
+dist/
+*.egg-info/
+*.whl
+*.tar.gz
+
+# Logs & local data/cache files
+*.log
+logs/
+data/raw/
+data/processed/
+*.sqlite
+*.sqlite3
+*.db
+
+# IDE & OS clutter
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
