@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domain\Identity\Jobs\SendInvitation;
+use App\Domain\Identity\Models\Role;
+use App\Domain\Identity\Models\SchoolMembership;
+use App\Domain\Identity\Models\UserInvitation;
+use App\Domain\Platform\Models\AuditLog;
+use App\Domain\Platform\Models\SupportTicket;
+use App\Domain\Tenancy\Models\SchoolBranch;
+use App\Domain\Tenancy\Models\SchoolSetting;
+use App\Domain\Tenancy\Queries\SchoolSettings;
+use App\Support\Tenancy\TenantContext;
+use Database\Seeders\DemoSchoolsSeeder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
+
+/** Creates one record of each kind in Green Valley and returns its id by route parameter. */
+function foreignIds($test): array
+{
+    $school = $test->greenValley();
+
+    return $test->inSchool($school, fn () => [
+        'branch' => SchoolBranch::query()->firstOrFail()->id,
+        'member' => $test->membership('teacher@greenvalley.test', $school)->id,
+        'invitation' => UserInvitation::query()->create(['name' => 'Asha Rao', 'email' => 'asha@greenvalley.test', 'role_ids' => [1]])->id,
+        'role' => Role::query()->create(['name' => 'custom_x', 'guard_name' => 'web', 'school_id' => $school->id, 'display_name' => 'Coach', 'is_system' => false])->id,
+    ]);
+}
+
+it('answers 404 for another school\'s record on every tenant route that takes an id', function () {
+    $ids = foreignIds($this);
+    $payload = [
+        'branch' => ['name' => 'Taken over'],
+        'role' => ['display_name' => 'Taken over'],
+        'member' => ['status' => 'suspended'],
+    ];
+    $checked = 0;
+
+    foreach (Route::getRoutes() as $route) {
+        if (! in_array('tenant.resolve', $route->gatherMiddleware(), true) || $route->parameterNames() === []) {
+            continue;
+        }
+
+        $name = $route->parameterNames()[0];
+        expect($ids)->toHaveKey($name); // a new kind of record must be added above
+        $body = str_ends_with($route->uri(), 'roles') ? ['role_ids' => [$this->role($this->sunrise(), 'librarian')->id]] : ($payload[$name] ?? []);
+        $uri = str_replace(['api/v1/', '{'.$name.'}'], ['', (string) $ids[$name]], $route->uri());
+
+        $this->api($route->methods()[0], $uri, $body, as: 'owner@sunrise.test')->assertNotFound();
+        $checked++;
+    }
+
+    expect($checked)->toBeGreaterThanOrEqual(7);
+    $this->inSchool($this->greenValley(), function () use ($ids) {
+        expect(SchoolBranch::query()->find($ids['branch'])->name)->toBe('Main Campus')
+            ->and(Role::query()->find($ids['role'])->display_name)->toBe('Coach')
+            ->and(SchoolMembership::query()->find($ids['member'])->status)->toBe('active')
+            ->and(UserInvitation::query()->find($ids['invitation'])->revoked_at)->toBeNull();
+    });
+});
+
+it('lists only the active school\'s records', function () {
+    foreignIds($this);
+    $this->inSchool($this->greenValley(), fn () => SupportTicket::query()->create([
+        'raised_by_user_id' => $this->user('owner@greenvalley.test')->id, 'subject' => 'Green secret', 'body' => 'x',
+    ]));
+    $this->api('PUT', 'school/profile', ['city' => 'Jaunpur'], as: 'owner@greenvalley.test')->assertOk();
+
+    foreach (['members', 'invitations', 'branches', 'roles', 'support-tickets', 'audit-logs', 'school/profile', 'dashboard', 'subscription'] as $uri) {
+        $body = $this->api('GET', $uri.'?per_page=100', as: 'owner@sunrise.test')->assertOk()->getContent();
+        expect($body)->not->toContain('greenvalley')->not->toContain('Green')->not->toContain('Coach');
+    }
+
+    $roles = collect($this->api('GET', 'roles', as: 'owner@sunrise.test')->json('data'))->pluck('id');
+    expect(Role::query()->whereIn('id', $roles)->pluck('school_id')->unique()->all())->toBe([$this->sunrise()->id]);
+});
+
+it('refuses a client-supplied school_id that is not the active school', function (string $method, string $uri) {
+    $this->api($method, $uri, ['school_id' => $this->greenValley()->id], as: 'owner@sunrise.test')
+        ->assertForbidden()->assertJsonPath('code', 'tenant-mismatch');
+})->with([['GET', 'school/profile'], ['PUT', 'school/profile'], ['POST', 'invitations'], ['GET', 'members']]);
+
+it('refuses switching to a school the user does not belong to, without saying whether it exists', function () {
+    $token = $this->tokenFor('owner@sunrise.test');
+    $real = $this->api('POST', 'auth/switch-tenant', ['school_id' => $this->greenValley()->id], token: $token)->assertForbidden();
+    $fake = $this->api('POST', 'auth/switch-tenant', ['school_id' => 999999], token: $token)->assertForbidden();
+
+    expect($real->json('code'))->toBe('not-a-member')->and($fake->json('detail'))->toBe($real->json('detail'));
+    $this->api('GET', 'school/profile', token: $token)->assertJsonPath('data.code', 'SUN');
+});
+
+it('gives a person in two schools only the permissions of the active one', function () {
+    $token = $this->tokenFor(DemoSchoolsSeeder::SHARED_USER, $this->sunrise());
+    $this->api('GET', 'members', token: $token)->assertOk(); // principal in Sunrise
+
+    $this->api('POST', 'auth/switch-tenant', ['school_id' => $this->greenValley()->id], token: $token)->assertOk()
+        ->assertJsonPath('data.active_school.roles.0.slug', 'subject_teacher');
+    $this->api('GET', 'members', token: $token)->assertForbidden(); // teacher in Green Valley
+});
+
+it('cuts access as soon as a membership is suspended, and does not fall back to another school', function () {
+    $token = $this->tokenFor(DemoSchoolsSeeder::SHARED_USER, $this->sunrise());
+    SchoolMembership::acrossSchools()->whereKey($this->membership(DemoSchoolsSeeder::SHARED_USER, $this->sunrise())->id)->update(['status' => 'suspended']);
+
+    $this->api('GET', 'dashboard', token: $token)->assertForbidden()->assertJsonPath('code', 'no-active-school');
+    $this->api('GET', 'auth/me', token: $token)->assertOk()->assertJsonPath('data.active_school', null);
+});
+
+it('reads nothing when no school is active', function () {
+    app(TenantContext::class)->clear();
+    expect(SchoolBranch::query()->count())->toBe(0)->and(AuditLog::query()->count())->toBe(0)
+        ->and(SchoolBranch::acrossSchools()->count())->toBe(2);
+});
+
+it('refuses to create or move a record across schools', function () {
+    app(TenantContext::class)->clear();
+    expect(fn () => SchoolBranch::query()->create(['name' => 'X', 'code' => 'X']))->toThrow(RuntimeException::class);
+
+    $this->inSchool($this->sunrise(), function () {
+        $other = $this->greenValley()->id;
+        expect(fn () => SchoolBranch::query()->create(['school_id' => $other, 'name' => 'X', 'code' => 'X']))->toThrow(RuntimeException::class)
+            ->and(fn () => SchoolBranch::query()->firstOrFail()->update(['school_id' => $other]))->toThrow(RuntimeException::class);
+    });
+});
+
+it('allows the same branch code in two schools but not twice in one', function () {
+    expect(SchoolBranch::acrossSchools()->where('code', 'MAIN')->count())->toBe(2);
+    $this->inSchool($this->sunrise(), fn () => expect(fn () => SchoolBranch::query()->create(['name' => 'Copy', 'code' => 'MAIN']))
+        ->toThrow(UniqueConstraintViolationException::class));
+});
+
+it('fails a job whose school id was tampered with, and sends nothing', function () {
+    Notification::fake();
+    $invitation = foreignIds($this)['invitation'];
+
+    expect(fn () => SendInvitation::dispatchSync($this->sunrise()->id, $invitation))->toThrow(ModelNotFoundException::class);
+    Notification::assertNothingSent();
+    expect(app(TenantContext::class)->has())->toBeFalse();
+});
+
+it('keeps cached settings separate per school', function () {
+    $this->api('PUT', 'school/settings', ['settings' => ['school_day.start' => '07:15']], as: 'owner@sunrise.test')->assertOk();
+    $this->api('GET', 'school/settings', as: 'owner@greenvalley.test')->assertOk()->assertJsonFragment(['school_day.start' => '08:00']);
+    $this->api('GET', 'school/settings', as: 'owner@sunrise.test')->assertOk()->assertJsonFragment(['school_day.start' => '07:15']);
+
+    $this->inSchool($this->greenValley(), fn () => expect(app(SchoolSettings::class)->all()['school_day.start'])->toBe('08:00')
+        ->and(SchoolSetting::query()->count())->toBe(0));
+});
+
+it('stores files under the school\'s own prefix and serves only its own logo', function () {
+    Storage::fake('local');
+    $png = UploadedFile::fake()->image('logo.png', 100, 100);
+    $this->api('POST', 'school/logo', ['logo' => $png], as: 'owner@sunrise.test')->assertOk()->assertJsonPath('data.has_logo', true);
+
+    expect($this->sunrise()->logo_path)->toStartWith('schools/'.$this->sunrise()->id.'/');
+    $this->api('GET', 'school/logo', as: 'parent@sunrise.test')->assertOk()->assertHeader('Content-Type', 'image/png');
+    $this->api('GET', 'school/logo', as: 'owner@greenvalley.test')->assertNotFound();
+});
+
+it('restores the previous school after nested work, even when it fails', function () {
+    $context = app(TenantContext::class);
+    $context->set($this->sunrise()->id);
+
+    try {
+        $context->runFor($this->greenValley()->id, fn () => throw new LogicException('boom'));
+    } catch (LogicException) {
+    }
+
+    expect($context->id())->toBe($this->sunrise()->id);
+});
