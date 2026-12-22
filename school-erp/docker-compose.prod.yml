@@ -1,0 +1,16 @@
+# Production overrides: prebuilt images only, logs rotated, web port reachable from the host proxy only.
+x-logs: &logs
+  logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+
+services:
+  nginx:
+    <<: *logs
+    build: !reset null
+    image: ${WEB_IMAGE:?set to an image digest}
+    ports: !override ["127.0.0.1:${WEB_PORT:-8080}:8080"]
+  app: { <<: *logs, build: !reset null, image: "${APP_IMAGE:?set to an image digest}" }
+  horizon: { <<: *logs, build: !reset null, image: "${APP_IMAGE}" }
+  scheduler: { <<: *logs, build: !reset null, image: "${APP_IMAGE}" }
+  migrate: { <<: *logs, build: !reset null, image: "${APP_IMAGE}" }
+  mysql: *logs
+  redis: *logs

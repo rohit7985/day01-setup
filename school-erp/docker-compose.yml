@@ -1,0 +1,96 @@
+# Full stack. Development: make up. Production: add docker-compose.prod.yml (DEPLOYMENT_GUIDE.md).
+name: school-erp
+
+x-app: &app
+  image: ${APP_IMAGE:-school-erp-app:local}
+  build: { context: ., dockerfile: docker/php/Dockerfile }
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    mysql: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    migrate: { condition: service_completed_successfully }
+  volumes: [app-storage:/var/www/html/storage/app]
+
+services:
+  nginx:
+    image: ${WEB_IMAGE:-school-erp-web:local}
+    build: { context: ., dockerfile: docker/nginx/Dockerfile }
+    ports: ["${WEB_PORT:-8080}:8080"]
+    depends_on: { app: { condition: service_healthy } }
+    restart: unless-stopped
+
+  app: *app
+
+  horizon:
+    <<: *app
+    command: ["php", "artisan", "horizon"]
+    stop_grace_period: 70s
+    healthcheck: { test: ["CMD", "php", "artisan", "horizon:status"], interval: 30s, timeout: 10s, start_period: 20s }
+
+  scheduler:
+    <<: *app
+    command: ["php", "artisan", "schedule:work"]
+    healthcheck: { disable: true }
+
+  # Uses the migration user; the running app cannot change the schema (SEC-S-3).
+  migrate:
+    <<: *app
+    command: ["php", "artisan", "migrate", "--force"]
+    restart: "no"
+    environment: { DB_USERNAME: "${DB_MIGRATE_USERNAME}", DB_PASSWORD: "${DB_MIGRATE_PASSWORD}" }
+    healthcheck: { disable: true }
+    depends_on: { mysql: { condition: service_healthy }, redis: { condition: service_healthy } }
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set in .env}
+      MYSQL_DATABASE: ${DB_DATABASE:?set in .env}
+      DB_USERNAME: ${DB_USERNAME:?set in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?set in .env}
+      DB_MIGRATE_USERNAME: ${DB_MIGRATE_USERNAME:?set in .env}
+      DB_MIGRATE_PASSWORD: ${DB_MIGRATE_PASSWORD:?set in .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/app.cnf:ro
+      - ./docker/mysql/init-users.sh:/docker-entrypoint-initdb.d/10-users.sh:ro
+    healthcheck:
+      # The app user exists only once initialisation has finished.
+      test: ["CMD-SHELL", "MYSQL_PWD=$$DB_PASSWORD mysql -h127.0.0.1 -u$$DB_USERNAME $$MYSQL_DATABASE -e 'select 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set in .env}", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    environment: { REDISCLI_AUTH: "${REDIS_PASSWORD}" }
+    volumes: [redis-data:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20 }
+
+  # Development only: catches outgoing mail at http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    profiles: [dev]
+    ports: ["127.0.0.1:8025:8025"]
+
+  backup:
+    image: mysql:8.4
+    profiles: [backup]
+    entrypoint: ["bash", "/scripts/backup.sh", "/backups"]
+    environment:
+      DB_HOST: mysql
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USERNAME: ${DB_MIGRATE_USERNAME}
+      DB_PASSWORD: ${DB_MIGRATE_PASSWORD}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-35}
+    volumes: ["./docker/backup:/scripts:ro", "${BACKUP_DIR:-./backups}:/backups"]
+
+volumes:
+  mysql-data:
+  redis-data:
+  app-storage:
