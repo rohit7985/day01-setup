@@ -1,0 +1,102 @@
+@import 'tailwindcss';
+@import '@fontsource/mukta/400.css';
+@import '@fontsource/mukta/500.css';
+@import '@fontsource/mukta/600.css';
+@import '@fontsource/mukta/700.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  color-scheme: light;
+  --c-page: #f4f7f5;
+  --c-surface: #ffffff;
+  --c-raised: #ebf0ed;
+  --c-ink: #17211d;
+  --c-muted: #53605a;
+  --c-line: #d8e0dc;
+  --c-control: #7a8882;
+  --c-primary: #0f5b49;
+  --c-primary-strong: #0a4436;
+  --c-on-primary: #ffffff;
+  --c-danger: #b3261e;
+  --c-on-danger: #ffffff;
+  --c-mark: #c97f00;
+  --c-green: #14623c;
+  --c-green-soft: #dff3e7;
+  --c-amber: #7d4b00;
+  --c-amber-soft: #fff0d0;
+  --c-red: #a3211a;
+  --c-red-soft: #fde7e5;
+  --c-slate: #46525f;
+  --c-slate-soft: #e6ebf0;
+  --c-series: #257de0;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --c-page: #0f1513;
+  --c-surface: #18201d;
+  --c-raised: #222d29;
+  --c-ink: #e8eeeb;
+  --c-muted: #a3b3ab;
+  --c-line: #2d3a35;
+  --c-control: #72847b;
+  --c-primary: #62c7a8;
+  --c-primary-strong: #86d8bf;
+  --c-on-primary: #06231b;
+  --c-danger: #f28b82;
+  --c-on-danger: #330806;
+  --c-mark: #f0a92e;
+  --c-green: #8ddcb0;
+  --c-green-soft: #163a28;
+  --c-amber: #f5c775;
+  --c-amber-soft: #40300f;
+  --c-red: #f6a79f;
+  --c-red-soft: #451c19;
+  --c-slate: #b6c2ce;
+  --c-slate-soft: #29333c;
+  --c-series: #338ced;
+}
+
+@theme inline {
+  --font-sans: 'Mukta', system-ui, 'Noto Sans Devanagari', sans-serif;
+  --color-page: var(--c-page);
+  --color-surface: var(--c-surface);
+  --color-raised: var(--c-raised);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-line: var(--c-line);
+  --color-control: var(--c-control);
+  --color-primary: var(--c-primary);
+  --color-primary-strong: var(--c-primary-strong);
+  --color-on-primary: var(--c-on-primary);
+  --color-danger: var(--c-danger);
+  --color-on-danger: var(--c-on-danger);
+  --color-mark: var(--c-mark);
+  --color-green: var(--c-green);
+  --color-green-soft: var(--c-green-soft);
+  --color-amber: var(--c-amber);
+  --color-amber-soft: var(--c-amber-soft);
+  --color-red: var(--c-red);
+  --color-red-soft: var(--c-red-soft);
+  --color-slate: var(--c-slate);
+  --color-slate-soft: var(--c-slate-soft);
+  --color-series: var(--c-series);
+  /* The sidebar is the blackboard: the same in both themes. */
+  --color-board: #12362d;
+  --color-board-raised: #1d4a3e;
+  --color-chalk: #f1f6f3;
+  --color-chalk-muted: #b4cbc2;
+  --color-marigold: #f0a92e;
+}
+
+@layer base {
+  body { @apply bg-page text-ink font-sans text-base antialiased; }
+  h1, h2, h3 { @apply font-semibold text-balance; }
+  :focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+  .on-board :focus-visible, .on-board:focus-visible { outline-color: var(--color-marigold); }
+  button:not(:disabled), [role='button'] { cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+}
