@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\v1\Academics\CatalogueController;
 use App\Http\Controllers\Api\v1\Academics\StructureController;
+use App\Http\Controllers\Api\v1\Admissions\AdmissionController;
+use App\Http\Controllers\Api\v1\Attendance\AttendanceController;
 use App\Http\Controllers\Api\v1\Auth\AccountController;
 use App\Http\Controllers\Api\v1\Auth\RecoveryController;
 use App\Http\Controllers\Api\v1\Auth\SessionController;
@@ -14,6 +16,8 @@ use App\Http\Controllers\Api\v1\School\MemberController;
 use App\Http\Controllers\Api\v1\School\OverviewController;
 use App\Http\Controllers\Api\v1\School\RoleController;
 use App\Http\Controllers\Api\v1\SchoolProfileController;
+use App\Http\Controllers\Api\v1\Students\PromotionController;
+use App\Http\Controllers\Api\v1\Students\ReportController;
 use App\Http\Controllers\Api\v1\Students\StudentController;
 use App\Http\Controllers\Api\v1\Students\StudentImportController;
 use App\Http\Controllers\Api\v1\Students\StudentRecordController;
@@ -157,6 +161,50 @@ Route::middleware(['auth:sanctum', 'account', 'tenant.resolve', 'throttle:api'])
         Route::patch('student-documents/{studentDocument}', [StudentRecordController::class, 'verifyDocument'])->middleware('permission:student.document.upload')->whereNumber('studentDocument');
         Route::delete('student-documents/{studentDocument}', [StudentRecordController::class, 'deleteDocument'])->middleware('permission:student.document.upload')->whereNumber('studentDocument');
         Route::post('sections/{section}/roll-numbers', [StudentController::class, 'numberSection'])->middleware('permission:roll_number.assign')->whereNumber('section');
+
+        // Admissions (W3)
+        Route::get('enquiries', [AdmissionController::class, 'enquiries'])->middleware('permission:enquiry.view');
+        Route::post('enquiries', [AdmissionController::class, 'storeEnquiry'])->middleware('permission:enquiry.create');
+        Route::patch('enquiries/{enquiry}', [AdmissionController::class, 'updateEnquiry'])->middleware('permission:enquiry.create')->whereNumber('enquiry');
+        Route::post('enquiries/{enquiry}/application', [AdmissionController::class, 'convert'])->middleware('permission:enquiry.convert')->whereNumber('enquiry');
+        Route::get('applications', [AdmissionController::class, 'applications'])->middleware('permission:application.view');
+        Route::post('applications', [AdmissionController::class, 'store'])->middleware('permission:application.create');
+        Route::get('applications/{application}', [AdmissionController::class, 'show'])->middleware('permission:application.view')->whereNumber('application');
+        Route::patch('applications/{application}', [AdmissionController::class, 'update'])->middleware('permission:application.update')->whereNumber('application');
+        Route::post('applications/{application}/submit', [AdmissionController::class, 'submit'])->middleware('permission:application.update')->whereNumber('application');
+        Route::post('applications/{application}/verify', [AdmissionController::class, 'verify'])->middleware('permission:admission_document.verify')->whereNumber('application');
+        Route::post('applications/{application}/assess', [AdmissionController::class, 'assess'])->middleware('permission:admission_document.verify')->whereNumber('application');
+        Route::post('applications/{application}/approve', [AdmissionController::class, 'approve'])->middleware('permission:application.approve')->whereNumber('application');
+        Route::post('applications/{application}/reject', [AdmissionController::class, 'reject'])->middleware('permission:application.reject')->whereNumber('application');
+        Route::post('applications/{application}/withdraw', [AdmissionController::class, 'withdraw'])->middleware('permission:application.update')->whereNumber('application');
+        Route::post('applications/{application}/enrol', [AdmissionController::class, 'enrol'])->middleware('permission:admission.enroll')->whereNumber('application');
+        Route::post('applications/{application}/documents', [AdmissionController::class, 'addDocument'])->middleware('permission:application.update')->whereNumber('application');
+        Route::get('applications/{application}/documents/{studentDocument}', [AdmissionController::class, 'document'])->middleware('permission:application.view')->whereNumber(['application', 'studentDocument']);
+        Route::patch('applications/{application}/documents/{studentDocument}', [AdmissionController::class, 'verifyDocument'])->middleware('permission:admission_document.verify')->whereNumber(['application', 'studentDocument']);
+        Route::delete('applications/{application}/documents/{studentDocument}', [AdmissionController::class, 'deleteDocument'])->middleware('permission:application.update')->whereNumber(['application', 'studentDocument']);
+        Route::get('document-requirements', [AdmissionController::class, 'requirements'])->middleware('permission:application.view');
+        Route::post('document-requirements', [AdmissionController::class, 'storeRequirement'])->middleware('permission:school.settings.update');
+        Route::patch('document-requirements/{documentRequirement}', [AdmissionController::class, 'updateRequirement'])->middleware('permission:school.settings.update')->whereNumber('documentRequirement');
+        Route::delete('document-requirements/{documentRequirement}', [AdmissionController::class, 'destroyRequirement'])->middleware('permission:school.settings.update')->whereNumber('documentRequirement');
+
+        // Attendance (W4). Teachers are limited to their own sections by StudentAccess.
+        Route::get('attendance', [AttendanceController::class, 'day'])->middleware('permission:attendance.view');
+        Route::put('attendance', [AttendanceController::class, 'mark'])->middleware('permission:attendance.mark');
+        Route::get('attendance/overview', [AttendanceController::class, 'overview'])->middleware('permission:attendance.view');
+        Route::get('attendance/month', [AttendanceController::class, 'month'])->middleware('permission:attendance.view');
+        Route::get('attendance/month/export', [AttendanceController::class, 'exportMonth'])->middleware('permission:attendance.export');
+        Route::get('attendance/corrections', [AttendanceController::class, 'corrections'])->middleware('permission:attendance.view');
+        Route::post('attendance/corrections', [AttendanceController::class, 'requestCorrection'])->middleware('permission:attendance.correct');
+        Route::put('attendance/corrections/{correction}', [AttendanceController::class, 'decide'])->middleware('permission:attendance.correct.approve')->whereNumber('correction');
+        Route::get('students/{student}/attendance', [AttendanceController::class, 'student'])->middleware('permission:attendance.view')->whereNumber('student');
+
+        // The next year, and reports
+        Route::get('promotions', [PromotionController::class, 'propose'])->middleware('permission:promotion.run');
+        Route::post('promotions', [PromotionController::class, 'run'])->middleware('permission:promotion.run');
+        Route::get('reports/strength', [ReportController::class, 'strength'])->middleware('permission:report.view_basic');
+        Route::get('reports/strength/export', [ReportController::class, 'exportStrength'])->middleware('permission:report.export');
+        Route::get('reports/register', [ReportController::class, 'register'])->middleware('permission:admission_register.view');
+        Route::get('reports/register/export', [ReportController::class, 'exportRegister'])->middleware('permission:report.export');
 
         Route::get('subscription', [OverviewController::class, 'subscription'])->middleware('permission:subscription.view');
         Route::get('audit-logs', [OverviewController::class, 'auditLogs'])->middleware('permission:audit.view');

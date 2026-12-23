@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests\Students;
+
+use App\Http\Requests\StrictRequest;
+use App\Support\Tenancy\TenantContext;
+use Illuminate\Validation\Rule;
+
+class StrengthRequest extends StrictRequest
+{
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return ['session_id' => ['required', 'integer', Rule::exists('academic_sessions', 'id')->where('school_id', app(TenantContext::class)->idOrFail())]];
+    }
+}

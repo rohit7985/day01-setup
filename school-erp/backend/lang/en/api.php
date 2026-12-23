@@ -216,6 +216,46 @@ return [
             'title' => 'Already used',
             'detail' => 'This upload was already added or has expired. Upload the file again.',
         ],
+        'enquiry-converted' => [
+            'title' => 'Already an application',
+            'detail' => 'This enquiry was turned into an application. Change the application instead.',
+        ],
+        'application-decided' => [
+            'title' => 'Already decided',
+            'detail' => 'The details cannot change after a decision.',
+        ],
+        'application-step' => [
+            'title' => 'Not possible at this step',
+            'detail' => 'The application has moved on. Reload the page to see its current step.',
+        ],
+        'documents-missing' => [
+            'title' => 'Papers missing',
+            'detail' => 'Check these papers first: :names.',
+        ],
+        'attendance-locked' => [
+            'title' => 'Attendance is locked',
+            'detail' => 'The time for marking this day is over. Ask for a correction instead.',
+        ],
+        'attendance-not-a-school-day' => [
+            'title' => 'Not a school day',
+            'detail' => 'Attendance can only be marked for a past or present school day of this year.',
+        ],
+        'attendance-still-open' => [
+            'title' => 'Still open',
+            'detail' => 'This day can still be marked. No correction is needed.',
+        ],
+        'correction-pending' => [
+            'title' => 'Already asked',
+            'detail' => 'A correction for this day is already waiting for a decision.',
+        ],
+        'correction-decided' => [
+            'title' => 'Already decided',
+            'detail' => 'Someone has already decided this correction.',
+        ],
+        'correction-own' => [
+            'title' => 'Someone else must decide',
+            'detail' => 'You asked for this correction, so another person must approve it.',
+        ],
     ],
     'limits' => [
         'students' => 'students',
@@ -236,6 +276,14 @@ return [
     'not_a_guardian' => 'Choose one of the student\'s guardians.',
     'primary_guardian_needed' => 'A student needs one main guardian. Choose another one instead.',
     'left_before_admitted' => 'The leaving date is before the admission date.',
+    'section_not_applied_for' => 'Choose a section of the class and year applied for.',
+    'application_class_fixed' => 'The papers were already checked for this class. Withdraw this application and make a new one.',
+    'not_in_section' => 'A student in this list is not in the section on that day. Reload the page.',
+    'not_enrolled_then' => 'The student was not in this class on that day.',
+    'attendance_same' => 'This is already the mark for that day.',
+    'promotion_not_waiting' => 'This student was already moved or has left. Reload the page.',
+    'promotion_section' => 'Choose a section of Class :level in the new year.',
+    'promotion_year' => 'Choose a later year than the class is in.',
     'import_unreadable' => 'This file could not be read. Use the blank sheet, saved as Excel (.xlsx) or CSV.',
     'import' => [
         'missing_columns' => 'Columns missing: :columns. Use the blank sheet.',

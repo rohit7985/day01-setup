@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\v1\School;
 
+use App\Domain\Admissions\Models\AdmissionApplication;
+use App\Domain\Admissions\Models\AdmissionEnquiry;
+use App\Domain\Attendance\Models\AttendanceCorrection;
+use App\Domain\Attendance\Queries\AttendanceRules;
+use App\Domain\Attendance\Queries\AttendanceSheet;
 use App\Domain\Identity\Models\SchoolMembership;
 use App\Domain\Identity\Models\UserInvitation;
 use App\Domain\Platform\Actions\ManageTicket;
 use App\Domain\Platform\Models\AuditLog;
 use App\Domain\Platform\Models\SupportTicket;
 use App\Domain\Students\Models\Student;
+use App\Domain\Students\Queries\StudentAccess;
 use App\Domain\Tenancy\Models\SchoolBranch;
 use App\Domain\Tenancy\Queries\SetupProgress;
 use App\Domain\Tenancy\Support\SubscriptionAccess;
@@ -27,7 +33,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 class OverviewController
 {
     /** Each block appears only for people who may open the page behind it. */
-    public function dashboard(Request $request, SetupProgress $progress, SubscriptionAccess $access): JsonResponse
+    public function dashboard(Request $request, SetupProgress $progress, SubscriptionAccess $access, StudentAccess $students, AttendanceSheet $attendance): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -51,6 +57,28 @@ class OverviewController
 
         if ($user->checkPermissionTo('school.update')) {
             $data['setup'] = $progress();
+        }
+
+        if ($user->checkPermissionTo('student.view')) {
+            $data['students'] = $students->visible($user)->where('status', Student::ACTIVE)->count();
+        }
+
+        if ($user->checkPermissionTo('attendance.view')) {
+            $day = AttendanceRules::today();
+            $data['attendance'] = ['date' => $day->toDateString()] + $attendance->overview($day, $students->sections($user, 'attendance.view'));
+        }
+
+        if ($user->checkPermissionTo('attendance.correct.approve')) {
+            $data['corrections'] = AttendanceCorrection::query()->where('status', 'pending')->count();
+        }
+
+        if ($user->checkPermissionTo('enquiry.view')) {
+            $data['follow_ups'] = AdmissionEnquiry::query()->due()->count();
+        }
+
+        if ($user->checkPermissionTo('application.view')) {
+            $data['applications'] = (object) AdmissionApplication::query()->whereIn('status', ['draft', 'submitted', 'verified', 'assessed', 'approved'])
+                ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status')->all();
         }
 
         return response()->json(['data' => (object) $data]);

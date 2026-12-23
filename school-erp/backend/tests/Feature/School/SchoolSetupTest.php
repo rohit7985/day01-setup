@@ -68,5 +68,5 @@ it('paginates, searches and caps lists', function () {
 
 it('shows each person only the dashboard blocks they may open', function () {
     expect($this->api('GET', 'dashboard', as: 'owner@sunrise.test')->json('data'))->toHaveKeys(['members', 'branches', 'subscription', 'setup'])
-        ->and($this->api('GET', 'dashboard', as: 'teacher@sunrise.test')->json('data'))->toBe([]);
+        ->and($this->api('GET', 'dashboard', as: 'teacher@sunrise.test')->json('data'))->toHaveKeys(['students', 'attendance'])->not->toHaveKeys(['members', 'branches', 'subscription', 'setup']);
 });

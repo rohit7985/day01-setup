@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Admissions\Models\AdmissionEvent;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Support\PermissionCatalogue;
 use App\Domain\Platform\Models\AuditLog;
@@ -19,7 +20,7 @@ arch('env() only in config')->expect('env')->not->toBeUsedIn('App');
 arch('strict types everywhere')->expect('App')->toUseStrictTypes();
 arch('controllers do not touch the database directly')->expect('App\Http\Controllers')->not->toUse('Illuminate\Support\Facades\DB');
 arch('domain does not depend on controllers')->expect('App\Domain')->not->toUse('App\Http\Controllers');
-arch('append-only models')->expect([AuditLog::class, SubscriptionEvent::class])->toUseTrait(AppendOnly::class);
+arch('append-only models')->expect([AuditLog::class, SubscriptionEvent::class, AdmissionEvent::class])->toUseTrait(AppendOnly::class);
 
 /** @return list<class-string<Model>> */
 function allModels(): array
