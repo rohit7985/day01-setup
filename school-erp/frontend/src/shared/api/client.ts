@@ -37,7 +37,7 @@ export function buildUrl(path: string, params: Params = {}): string {
   return `/api/v1${path}${text ? `${path.includes('?') ? '&' : '?'}${text}` : ''}`;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, params?: Params): Promise<T> {
+async function send(method: string, path: string, body?: unknown, params?: Params): Promise<Response> {
   const headers: Record<string, string> = {
     Accept: 'application/json', 'Accept-Language': i18n.resolvedLanguage ?? 'en', 'X-Client': 'web',
   };
@@ -53,13 +53,27 @@ async function request<T>(method: string, path: string, body?: unknown, params?:
     throw new ApiError(0, 'network', i18n.t('errors.network'));
   }
 
-  if (response.status === 204) return undefined as T;
-  const payload = await response.json().catch(() => null);
   if (!response.ok) {
+    const payload = await response.json().catch(() => null);
     throw new ApiError(response.status, payload?.code ?? 'unknown', payload?.detail ?? i18n.t('errors.unexpected'),
       payload?.errors ?? {}, payload?.correlation_id ?? response.headers.get('X-Correlation-Id'));
   }
-  return payload as T;
+  return response;
+}
+
+async function request<T>(method: string, path: string, body?: unknown, params?: Params): Promise<T> {
+  const response = await send(method, path, body, params);
+  return (response.status === 204 ? undefined : await response.json().catch(() => null)) as T;
+}
+
+/** Fetches a file and hands it to the browser under the name the server gave it. */
+async function download(path: string, params?: Params): Promise<void> {
+  const response = await send('GET', path, undefined, params);
+  const name = /filename="?([^";]+)"?/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'download';
+  const url = URL.createObjectURL(await response.blob());
+  const link = Object.assign(document.createElement('a'), { href: url, download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 export const api = {
@@ -68,4 +82,5 @@ export const api = {
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   delete: <T>(path: string) => request<T>('DELETE', path),
+  download,
 };

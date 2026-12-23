@@ -15,7 +15,7 @@ import type { ModuleKey } from './modules';
 export function SubscriptionPage() {
   const { t } = useTranslation();
   const can = useCan();
-  const query = useData<{ subscription: Subscription; usage: { branches: number } }>('/subscription');
+  const query = useData<{ subscription: Subscription; usage: { branches: number; students: number } }>('/subscription');
   return (
     <Page title={t('nav.subscription')} purpose={t('subscription.purpose')}
       action={can('support_ticket.create') && <Button asChild variant="secondary"><Link to="/support">{t('subscription.ask')}</Link></Button>}>
@@ -28,7 +28,7 @@ export function SubscriptionPage() {
             <Card title={t('subscription.limits')}>
               <Facts items={[
                 [t('limits.branches'), t('subscription.used', { used: formatNumber(usage.branches), limit: limitText(subscription.plan.limits.branches, t) })],
-                [t('limits.students'), limitText(subscription.plan.limits.students, t)],
+                [t('limits.students'), t('subscription.used', { used: formatNumber(usage.students), limit: limitText(subscription.plan.limits.students, t) })],
                 [t('limits.staff'), limitText(subscription.plan.limits.staff, t)],
               ]} />
             </Card>

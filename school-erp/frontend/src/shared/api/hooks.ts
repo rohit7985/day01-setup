@@ -40,7 +40,7 @@ export function useList<T>(path: string, params: Record<string, string>) {
 /** A button action: says what happened, refreshes the lists it touched, explains failures. */
 export function useAction<V = void, R = unknown>(run: (input: V) => Promise<R>, options: {
   success?: string; refresh?: string[]; onDone?: (result: R, input: V) => void;
-}) {
+} = {}) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: run,

@@ -18,6 +18,13 @@ const schoolActions = [
   'class.deleted', 'class.subjects_changed', 'section.created', 'section.updated', 'section.deleted', 'teacher.assigned',
   'teacher.unassigned', 'subject.created', 'subject.updated', 'subject.deleted', 'stream.created', 'stream.updated',
   'stream.deleted', 'holiday.created', 'holiday.updated', 'holiday.deleted',
+  'student.admitted', 'student.updated', 'student.moved', 'student.left', 'student.returned', 'student.graduated',
+  'student.imported', 'student.exported', 'student.consent_changed', 'student.guardian_added', 'student.guardian_changed', 'student.guardian_removed',
+  'student.photo_changed', 'student.photo_deleted', 'student_document.added', 'student_document.checked', 'student_document.deleted', 'guardian.updated',
+  'section.roll_numbers_assigned', 'enquiry.created', 'enquiry.updated', 'enquiry.converted', 'application.created', 'application.updated',
+  'application.submitted', 'application.verified', 'application.assessed', 'application.approved', 'application.rejected', 'application.withdrawn',
+  'application.enrolled', 'document_requirement.created', 'document_requirement.updated', 'document_requirement.deleted', 'attendance.marked', 'attendance.correction_requested',
+  'attendance.corrected', 'attendance.correction_rejected', 'attendance.exported', 'promotion.run', 'report.exported',
 ] as const;
 const platformActions = [
   'school.created', 'school.activated', 'school.suspended', 'subscription.changed', 'plan.updated', 'plan.modules_changed', 'support.granted', 'support.access', 'support.revoked', 'support_ticket.updated',

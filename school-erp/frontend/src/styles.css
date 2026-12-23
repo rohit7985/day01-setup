@@ -96,6 +96,10 @@
   :focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
   .on-board :focus-visible, .on-board:focus-visible { outline-color: var(--color-marigold); }
   button:not(:disabled), [role='button'] { cursor: pointer; }
+  @media print {
+    aside, header:has(button), nav, .no-print { display: none !important; }
+    body { background: #fff; }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   }

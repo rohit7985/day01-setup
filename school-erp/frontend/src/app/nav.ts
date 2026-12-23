@@ -1,11 +1,21 @@
-import { BookOpen, Building2, CalendarDays, CalendarRange, ChartNoAxesColumn, CreditCard, GitBranch, HeartPulse, House, KeyRound, Library, LifeBuoy, ScrollText, Settings2, Tags, Ticket, UserCheck, Users, School, type LucideIcon } from 'lucide-react';
+import { ArrowUpFromLine, BookOpen, Building2, CalendarDays, CalendarRange, ChartNoAxesColumn, ClipboardCheck, ClipboardList, FileText, GraduationCap, PhoneIncoming, CreditCard, GitBranch, HeartPulse, House, KeyRound, Library, LifeBuoy, ScrollText, Settings2, Tags, Ticket, UserCheck, Users, School, type LucideIcon } from 'lucide-react';
 
 interface Item { to: string; label: `nav.${Key}`; icon: LucideIcon; permission?: string; end?: boolean }
 type Key = 'dashboard' | 'years' | 'classes' | 'subjects' | 'holidays' | 'people' | 'roles' | 'school' | 'branches' | 'settings' | 'subscription' | 'support' | 'audit'
-  | 'overview' | 'schools' | 'subscriptions' | 'plans' | 'supportAccess' | 'tickets' | 'platformAudit' | 'health';
+  | 'students' | 'attendance' | 'enquiries' | 'applications' | 'promotion' | 'reports' | 'overview' | 'schools' | 'subscriptions' | 'plans' | 'supportAccess' | 'tickets' | 'platformAudit' | 'health';
 
 export const schoolNav: Item[] = [
   { to: '/dashboard', label: 'nav.dashboard', icon: House },
+  { to: '/students', label: 'nav.students', icon: GraduationCap, permission: 'student.view' },
+  { to: '/attendance', label: 'nav.attendance', icon: ClipboardCheck, permission: 'attendance.view' },
+  { to: '/enquiries', label: 'nav.enquiries', icon: PhoneIncoming, permission: 'enquiry.view' },
+  { to: '/applications', label: 'nav.applications', icon: FileText, permission: 'application.view' },
+  { to: '/promotion', label: 'nav.promotion', icon: ArrowUpFromLine, permission: 'promotion.run' },
+  { to: '/reports', label: 'nav.reports', icon: ClipboardList, permission: 'report.view_basic' },
+];
+
+/** Set up once and changed now and then, so it sits below the daily work. */
+export const setupNav: Item[] = [
   { to: '/classes', label: 'nav.classes', icon: Library, permission: 'academic_structure.view' },
   { to: '/subjects', label: 'nav.subjects', icon: BookOpen, permission: 'academic_structure.view' },
   { to: '/academic-years', label: 'nav.years', icon: CalendarRange, permission: 'academic_structure.view' },

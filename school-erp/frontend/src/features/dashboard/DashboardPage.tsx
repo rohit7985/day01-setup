@@ -2,6 +2,9 @@ import { CircleCheck, Circle, ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import type { Step } from '@/features/admissions/types';
+import { SectionTable } from '@/features/attendance/AttendancePage';
+import type { Overview } from '@/features/attendance/types';
 import { useCan, useCanChange, useSchool, useSession } from '@/features/auth/session';
 import { api } from '@/shared/api/client';
 import { useAction, useData } from '@/shared/api/hooks';
@@ -14,7 +17,10 @@ import { Loaded, Message } from '@/shared/ui/states';
 import { StatusPill } from '@/shared/ui/status';
 import { Card } from '@/shared/ui/surface';
 
-interface Dashboard { members?: { active: number; suspended: number; pending_invitations: number }; branches?: number; subscription?: Subscription; setup?: SetupState }
+interface Dashboard {
+  members?: { active: number; suspended: number; pending_invitations: number }; branches?: number; subscription?: Subscription; setup?: SetupState;
+  students?: number; attendance?: Overview; corrections?: number; follow_ups?: number; applications?: Partial<Record<Step, number>>;
+}
 
 export function DashboardPage() {
   const { t } = useTranslation();
@@ -28,18 +34,37 @@ export function DashboardPage() {
           <div className="space-y-6">
             {data.setup && !data.setup.completed && <SetupChecklist setup={data.setup} />}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {data.students !== undefined && <Tile to="/students" label={t('nav.students')} value={formatNumber(data.students)} />}
+              {data.attendance && data.attendance.sections.length > 0 && data.attendance.state === 'open' && <Tile to="/attendance" label={t('dashboard.presentToday')} value={presentText(data.attendance)} note={toMark(data.attendance) > 0 ? t('dashboard.toMark', { count: toMark(data.attendance) }) : t('dashboard.allMarked')} />}
+              {data.applications && <Tile to="/applications" label={t('dashboard.openApplications')} value={formatNumber(Object.values(data.applications).reduce((total, count) => total + count, 0))} note={(data.applications.approved ?? 0) > 0 ? t('dashboard.toEnrol', { count: data.applications.approved }) : undefined} />}
+              {data.follow_ups !== undefined && <Tile to="/enquiries?due=1" label={t('dashboard.followUps')} value={formatNumber(data.follow_ups)} />}
+              {data.corrections !== undefined && data.corrections > 0 && <Tile to="/attendance/corrections?status=pending" label={t('dashboard.corrections')} value={formatNumber(data.corrections)} />}
               {data.members && <Tile to="/people" label={t('dashboard.members')} value={formatNumber(data.members.active)} note={data.members.suspended > 0 ? t('dashboard.suspended', { count: data.members.suspended }) : undefined} />}
               {data.members && <Tile to="/people?tab=invitations" label={t('dashboard.invitations')} value={formatNumber(data.members.pending_invitations)} note={data.members.pending_invitations > 0 ? t('dashboard.invitationsNote') : undefined} />}
               {data.branches !== undefined && <Tile to="/branches" label={t('dashboard.branches')} value={formatNumber(data.branches)} />}
               {data.subscription && <Tile to="/subscription" label={t('dashboard.plan')} value={data.subscription.plan.name}
                 note={<span className="flex flex-wrap items-center gap-2"><StatusPill status={data.subscription.status} />{data.subscription.status === 'trial' && t('dashboard.trialEnds', { date: formatDate(data.subscription.trial_ends_at) })}</span>} />}
             </div>
+            {data.attendance && data.attendance.sections.length > 0 && (
+              <section className="space-y-3" aria-labelledby="today">
+                <h2 id="today" className="text-xl">{t('dashboard.today')}</h2>
+                {data.attendance.state === 'open' ? <SectionTable data={data.attendance} /> : <p className="text-muted">{t(`attendance.states.${data.attendance.state}`)}</p>}
+              </section>
+            )}
           </div>
         )}
       </Loaded>
     </Page>
   );
 }
+
+const toMark = ({ sections }: Overview) => sections.filter((row) => row.marked < row.students).length;
+/** Everyone who came at all, out of those marked so far. */
+const presentText = ({ sections }: Overview) => {
+  const marked = sections.reduce((total, row) => total + row.marked, 0);
+  const came = sections.reduce((total, { counts }) => total + (counts.present ?? 0) + (counts.late ?? 0) + (counts.half_day ?? 0), 0);
+  return marked === 0 ? '—' : `${formatNumber(came)} / ${formatNumber(marked)}`;
+};
 
 export function Tile({ to, label, value, note }: { to: string; label: string; value: string; note?: ReactNode }) {
   return (

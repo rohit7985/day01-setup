@@ -16,3 +16,6 @@ export function formatMoney(amount: string): string {
   const [whole = '0', fraction = ''] = amount.split('.');
   return `₹${new Intl.NumberFormat('en-IN').format(BigInt(whole))}.${fraction.padEnd(2, '0').slice(0, 2)}`;
 }
+
+/** "2026-07" as "July 2026". */
+export const formatMonth = (month: string) => new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric', timeZone }).format(new Date(`${month}-15T00:00:00Z`));

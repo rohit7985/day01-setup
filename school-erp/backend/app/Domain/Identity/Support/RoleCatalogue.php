@@ -114,6 +114,7 @@ final class RoleCatalogue
             'reports' => ['report.view_basic'], 'documents' => 'M',
         ],
         'receptionist' => [
+            'academics' => ['academic_structure.view'], // an enquiry names a year and class
             'admissions' => ['enquiry.view', 'enquiry.create', 'enquiry.convert'], 'students' => ['student.view'],
             'communication' => 'V', 'documents' => ['document.view'],
         ],

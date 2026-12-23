@@ -10,7 +10,7 @@ import { formatDateTime } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
 import { Loading } from '@/shared/ui/states';
 import { Notice } from '@/shared/ui/surface';
-import { platformNav, schoolNav } from './nav';
+import { platformNav, schoolNav, setupNav } from './nav';
 import { Preferences } from './Preferences';
 
 const menuPanel = 'z-50 min-w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface p-1 text-ink shadow-lg';
@@ -60,19 +60,18 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const active = me.active_school?.usable ? me.active_school : null;
   const groups = [
     { label: 'nav.schoolGroup' as const, items: active ? schoolNav : [] },
+    { label: 'nav.setupGroup' as const, items: active ? setupNav : [] },
     { label: 'nav.platformGroup' as const, items: me.is_platform_admin ? platformNav : [] },
-  ];
+  ].map(({ label, items }) => ({ label, visible: items.filter((item) => !item.permission || can(item.permission)) })).filter(({ visible }) => visible.length > 0);
   return (
     <div className="flex min-h-full flex-col">
       <Link to="/" onClick={onNavigate} className="flex h-16 items-center gap-3 px-4 pr-14 lg:pr-4">
         {active ? <Crest /> : <img src="/favicon.svg" alt="" width={36} height={36} className="rounded-lg" />}
         <span className="line-clamp-2 leading-tight font-semibold">{active ? active.school.name : t('app.name')}</span>
       </Link>
-      {groups.map(({ label, items }) => {
-        const visible = items.filter((item) => !item.permission || can(item.permission));
-        return visible.length > 0 && (
+      {groups.map(({ label, visible }) => (
           <nav key={label} aria-label={t(label)} className="px-2 pt-3">
-            {me.is_platform_admin && active && <p className="px-3 pb-1 text-sm text-chalk-muted">{t(label)}</p>}
+            {groups.length > 1 && <p className="px-3 pb-1 text-sm text-chalk-muted">{t(label)}</p>}
             <ul className="space-y-0.5">
               {visible.map(({ to, label: text, icon: Icon, end }) => (
                 <li key={to}>
@@ -85,8 +84,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               ))}
             </ul>
           </nav>
-        );
-      })}
+      ))}
       <div className="mt-auto p-4 sm:hidden [&_button]:text-chalk [&_button]:hover:bg-board-raised"><Preferences /></div>
     </div>
   );

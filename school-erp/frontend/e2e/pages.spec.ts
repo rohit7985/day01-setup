@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './support';
 
-const pages = ['dashboard', 'classes', 'subjects', 'academic-years', 'holidays', 'people', 'people?tab=invitations', 'roles', 'roles/new', 'school', 'branches', 'settings', 'subscription', 'support', 'audit', 'account'];
+const pages = ['dashboard', 'students', 'attendance', 'attendance/corrections', 'enquiries', 'applications', 'applications/papers', 'reports', 'reports/register', 'classes', 'subjects', 'academic-years', 'holidays', 'people', 'people?tab=invitations', 'roles', 'roles/new', 'school', 'branches', 'settings', 'subscription', 'support', 'audit', 'account'];
 
 async function check(page: Page, path: string, shot: string): Promise<void> {
   await page.goto(`/${path}`);
@@ -10,6 +10,8 @@ async function check(page: Page, path: string, shot: string): Promise<void> {
   await expect(page.getByRole('status').filter({ hasText: /Loading|लोड/ })).toHaveCount(0);
   // A page this person may not open would pass every check below without being checked at all.
   await expect(page.getByRole('heading', { name: /You do not have access|आपको इसकी अनुमति नहीं है/ })).toHaveCount(0);
+  // A sentence shown without its values.
+  await expect(page.locator('body')).not.toContainText('{{');
   await page.screenshot({ path: shot, fullPage: true });
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map(({ id, nodes }) => `${path} ${id}: ${nodes[0]?.html}`)).toEqual([]);
@@ -21,7 +23,7 @@ for (const [name, viewport, theme, hindi] of [
   ['phone, dark, Hindi', { width: 360, height: 740 }, 'dark', true],
 ] as const) {
   test(`every school page: ${name}`, async ({ page }, info) => {
-    test.setTimeout(100_000);
+    test.setTimeout(150_000);
     const shot = (path: string) => info.outputPath(`${path.replace(/\W+/g, '-')}.png`);
     await page.setViewportSize(viewport);
     await page.addInitScript(([value, language]) => { localStorage.setItem('erp.theme', value!); if (language) localStorage.setItem('erp.locale', language); }, [theme, hindi ? 'hi' : '']);
@@ -42,6 +44,23 @@ for (const [name, viewport, theme, hindi] of [
     await page.locator('main a[href^="/classes/"]').first().click();
     await expect(page).toHaveURL(/\/classes\/\d+/);
     await check(page, new URL(page.url()).pathname.slice(1), shot('class'));
+    // One record of each kind, found through its list.
+    await page.goto('/students');
+    await page.locator('main a[href^="/students/"]:not([href*="new"], [href*="import"])').first().click();
+    await expect(page).toHaveURL(/\/students\/\d+/);
+    await check(page, new URL(page.url()).pathname.slice(1), shot('student'));
+    await page.goto('/attendance');
+    await page.locator('main a[href*="?date="]').first().click();
+    await expect(page).toHaveURL(/\/attendance\/\d+/);
+    const day = new URL(page.url()).pathname.slice(1);
+    await check(page, day, shot('day'));
+    await check(page, `${day}/month`, shot('month'));
+    // The owner only looks; the forms belong to the office.
+    await page.context().clearCookies();
+    await page.request.post('/api/v1/auth/login', { headers: { 'X-Client': 'web' }, data: { email: hindi ? 'admin@greenvalley.test' : 'admin@sunrise.test', password: 'Chalk-Board-2026' } });
+    if (hindi) await page.request.patch('/api/v1/auth/profile', { headers: { 'X-Client': 'web' }, data: { locale: 'hi' } });
+    for (const path of ['students/new', 'students/import', 'applications/new', 'promotion', day]) await check(page, path, shot(`office-${path}`));
+    if (hindi) await page.request.patch('/api/v1/auth/profile', { headers: { 'X-Client': 'web' }, data: { locale: 'en' } });
   });
 }
 
