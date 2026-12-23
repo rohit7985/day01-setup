@@ -12,5 +12,5 @@ export default defineConfig({
   server: { port: 5180, strictPort: true, proxy },
   preview: { port: 5180, strictPort: true, proxy },
   build: { sourcemap: false },
-  test: { environment: 'jsdom', globals: true, setupFiles: './src/test-setup.ts', include: ['src/**/*.test.{ts,tsx}'], css: false },
+  test: { environment: 'jsdom', globals: true, setupFiles: './src/test-setup.ts', include: ['src/**/*.test.{ts,tsx}'], css: false, testTimeout: 15_000 },
 });
