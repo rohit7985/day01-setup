@@ -51,7 +51,7 @@ export function Tile({ to, label, value, note }: { to: string; label: string; va
   );
 }
 
-const stepLinks = { profile: '/school', settings: '/settings', logo: '/school#branding', team: '/people' } as const;
+const stepLinks = { profile: '/school', settings: '/settings', logo: '/school#branding', team: '/people', academics: '/academic-years' } as const;
 
 function SetupChecklist({ setup }: { setup: SetupState }) {
   const { t } = useTranslation();

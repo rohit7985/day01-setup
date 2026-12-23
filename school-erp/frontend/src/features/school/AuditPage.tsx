@@ -14,6 +14,10 @@ const schoolActions = [
   'member.status_changed', 'role.created', 'role.updated', 'role.deleted', 'branch.created', 'branch.updated', 'school.created', 'school.profile_updated',
   'school.logo_updated', 'school.settings_updated', 'school.activated', 'school.suspended', 'subscription.changed', 'subscription.past_due', 'subscription.expired',
   'support.granted', 'support.access', 'support.revoked', 'support_ticket.opened', 'support_ticket.updated',
+  'academic_session.created', 'academic_session.updated', 'academic_session.started', 'academic_session.closed', 'class.created', 'class.updated',
+  'class.deleted', 'class.subjects_changed', 'section.created', 'section.updated', 'section.deleted', 'teacher.assigned',
+  'teacher.unassigned', 'subject.created', 'subject.updated', 'subject.deleted', 'stream.created', 'stream.updated',
+  'stream.deleted', 'holiday.created', 'holiday.updated', 'holiday.deleted',
 ] as const;
 const platformActions = [
   'school.created', 'school.activated', 'school.suspended', 'subscription.changed', 'plan.updated', 'plan.modules_changed', 'support.granted', 'support.access', 'support.revoked', 'support_ticket.updated',

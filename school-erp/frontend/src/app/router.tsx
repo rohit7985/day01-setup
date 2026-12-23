@@ -38,6 +38,11 @@ export const routes: RouteObject[] = [{
               element: <NeedsSchool />,
               children: [
                 later('/dashboard', null, async () => (await import('@/features/dashboard/DashboardPage')).DashboardPage),
+                later('/classes', 'academic_structure.view', async () => (await import('@/features/academics/ClassesPage')).ClassesPage),
+                later('/classes/:id', 'academic_structure.view', async () => (await import('@/features/academics/ClassPage')).ClassPage),
+                later('/subjects', 'academic_structure.view', async () => (await import('@/features/academics/SubjectsPage')).SubjectsPage),
+                later('/academic-years', 'academic_structure.view', async () => (await import('@/features/academics/YearsPage')).YearsPage),
+                later('/holidays', 'academic_structure.view', async () => (await import('@/features/academics/HolidaysPage')).HolidaysPage),
                 later('/school', 'school.view', async () => (await import('@/features/school/ProfilePage')).ProfilePage),
                 later('/settings', 'school.settings.view', async () => (await import('@/features/school/SettingsPage')).SettingsPage),
                 later('/branches', 'branch.view', async () => (await import('@/features/school/BranchesPage')).BranchesPage),

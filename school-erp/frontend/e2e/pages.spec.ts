@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './support';
 
-const pages = ['dashboard', 'people', 'people?tab=invitations', 'roles', 'roles/new', 'school', 'branches', 'settings', 'subscription', 'support', 'audit', 'account'];
+const pages = ['dashboard', 'classes', 'subjects', 'academic-years', 'holidays', 'people', 'people?tab=invitations', 'roles', 'roles/new', 'school', 'branches', 'settings', 'subscription', 'support', 'audit', 'account'];
 
 async function check(page: Page, path: string, shot: string): Promise<void> {
   await page.goto(`/${path}`);
@@ -38,6 +38,10 @@ for (const [name, viewport, theme, hindi] of [
       await signIn(page, 'owner@sunrise.test');
     }
     for (const path of pages) await check(page, path, shot(path));
+    await page.goto('/classes');
+    await page.locator('main a[href^="/classes/"]').first().click();
+    await expect(page).toHaveURL(/\/classes\/\d+/);
+    await check(page, new URL(page.url()).pathname.slice(1), shot('class'));
   });
 }
 

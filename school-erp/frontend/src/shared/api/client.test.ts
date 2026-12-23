@@ -14,6 +14,7 @@ it('names the school this tab shows on school requests only', () => {
   setActiveSchool(7);
   expect(buildUrl('/members', { q: 'asha', page: undefined, sort: '' })).toBe('/api/v1/members?q=asha&school_id=7');
   expect(buildUrl('/school/profile')).toBe('/api/v1/school/profile?school_id=7');
+  expect(buildUrl('/classes?filter[session]=3')).toBe('/api/v1/classes?filter[session]=3&school_id=7');
   expect(buildUrl('/platform/schools')).toBe('/api/v1/platform/schools');
   expect(buildUrl('/auth/me')).toBe('/api/v1/auth/me');
 });

@@ -83,12 +83,12 @@ export function SearchBox({ state, label }: { state: ListState; label: string })
   );
 }
 
-export function FilterSelect({ state, name, label, all, options }: { state: ListState; name: string; label: string; all: string; options: readonly Option[] }) {
+export function FilterSelect({ state, name, label, all, options }: { state: ListState; name: string; label: string; all?: string; options: readonly Option[] }) {
   return (
     <label className="block w-full sm:w-52">
       <span className="mb-1 block text-sm font-medium">{label}</span>
       <select value={state.get(name)} onChange={(event) => state.set({ [name]: event.target.value })} className="h-11 w-full rounded-lg border border-control bg-surface px-3">
-        <option value="">{all}</option>
+        {all !== undefined && <option value="">{all}</option>}
         {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
       </select>
     </label>

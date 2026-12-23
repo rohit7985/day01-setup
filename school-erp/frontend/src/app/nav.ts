@@ -1,11 +1,15 @@
-import { Building2, ChartNoAxesColumn, CreditCard, GitBranch, HeartPulse, House, KeyRound, LifeBuoy, ScrollText, Settings2, Tags, Ticket, UserCheck, Users, School, type LucideIcon } from 'lucide-react';
+import { BookOpen, Building2, CalendarDays, CalendarRange, ChartNoAxesColumn, CreditCard, GitBranch, HeartPulse, House, KeyRound, Library, LifeBuoy, ScrollText, Settings2, Tags, Ticket, UserCheck, Users, School, type LucideIcon } from 'lucide-react';
 
 interface Item { to: string; label: `nav.${Key}`; icon: LucideIcon; permission?: string; end?: boolean }
-type Key = 'dashboard' | 'people' | 'roles' | 'school' | 'branches' | 'settings' | 'subscription' | 'support' | 'audit'
+type Key = 'dashboard' | 'years' | 'classes' | 'subjects' | 'holidays' | 'people' | 'roles' | 'school' | 'branches' | 'settings' | 'subscription' | 'support' | 'audit'
   | 'overview' | 'schools' | 'subscriptions' | 'plans' | 'supportAccess' | 'tickets' | 'platformAudit' | 'health';
 
 export const schoolNav: Item[] = [
   { to: '/dashboard', label: 'nav.dashboard', icon: House },
+  { to: '/classes', label: 'nav.classes', icon: Library, permission: 'academic_structure.view' },
+  { to: '/subjects', label: 'nav.subjects', icon: BookOpen, permission: 'academic_structure.view' },
+  { to: '/academic-years', label: 'nav.years', icon: CalendarRange, permission: 'academic_structure.view' },
+  { to: '/holidays', label: 'nav.holidays', icon: CalendarDays, permission: 'academic_structure.view' },
   { to: '/people', label: 'nav.people', icon: Users, permission: 'member.view' },
   { to: '/roles', label: 'nav.roles', icon: KeyRound, permission: 'role.view' },
   { to: '/school', label: 'nav.school', icon: School, permission: 'school.view' },

@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { api, ApiError } from './client';
@@ -7,6 +7,13 @@ import type { Page } from './types';
 /** One record or a short list: unwraps `data`. */
 export function useData<T>(path: string, enabled = true) {
   return useQuery({ queryKey: [path], queryFn: async () => (await api.get<{ data: T }>(path)).data, enabled });
+}
+
+/** Marks everything read from these addresses as out of date, whatever filters or record followed the address. */
+export function refreshPaths(client: QueryClient, paths: readonly string[]) {
+  return client.invalidateQueries({
+    predicate: ({ queryKey: [key] }) => typeof key === 'string' && paths.some((path) => key === path || key.startsWith(`${path}?`) || key.startsWith(`${path}/`)),
+  });
 }
 
 /** Page, search and filters live in the address bar, so Back, refresh and shared links work. */
@@ -38,7 +45,7 @@ export function useAction<V = void, R = unknown>(run: (input: V) => Promise<R>, 
   return useMutation({
     mutationFn: run,
     onSuccess: async (result, input) => {
-      await Promise.all((options.refresh ?? []).map((path) => client.invalidateQueries({ queryKey: [path] })));
+      await refreshPaths(client, options.refresh ?? []);
       if (options.success) toast.success(options.success);
       options.onDone?.(result, input);
     },

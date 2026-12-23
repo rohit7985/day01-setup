@@ -68,5 +68,5 @@ export interface SupportGrant {
   id: number; school: { id: number; name: string }; granted_to: string; permissions: string[]; justification: string;
   usable: boolean; expires_at: string; revoked_at: string | null; created_at: string | null;
 }
-export interface SetupState { steps: { key: 'profile' | 'settings' | 'logo' | 'team'; done: boolean; required: boolean }[]; ready: boolean; completed: boolean }
+export interface SetupState { steps: { key: 'profile' | 'settings' | 'logo' | 'team' | 'academics'; done: boolean; required: boolean }[]; ready: boolean; completed: boolean }
 export interface Session { id: number; device: string; ip_address: string | null; current: boolean; last_used_at: string | null; expires_at: string | null }

@@ -34,7 +34,7 @@ export function buildUrl(path: string, params: Params = {}): string {
   }
   if (activeSchoolId !== null && isSchoolPath(path)) query.set('school_id', String(activeSchoolId));
   const text = query.toString();
-  return `/api/v1${path}${text ? `?${text}` : ''}`;
+  return `/api/v1${path}${text ? `${path.includes('?') ? '&' : '?'}${text}` : ''}`;
 }
 
 async function request<T>(method: string, path: string, body?: unknown, params?: Params): Promise<T> {
