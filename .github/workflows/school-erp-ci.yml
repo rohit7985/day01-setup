@@ -1,0 +1,137 @@
+# School ERP: every gate of docs/TESTING_STRATEGY.md section 6 that applies to Phase 1.
+name: school-erp-ci
+
+on:
+  push:
+    paths: ["school-erp/**", ".github/workflows/school-erp-ci.yml"]
+  pull_request:
+    paths: ["school-erp/**", ".github/workflows/school-erp-ci.yml"]
+
+permissions: { contents: read }
+concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+
+env:
+  # Throwaway databases inside the job; not credentials for anything.
+  DB_HOST: 127.0.0.1
+  DB_USERNAME: root
+  DB_PASSWORD: ci-only
+
+jobs:
+  backend-static:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: school-erp/backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.4", extensions: "bcmath, gd, intl, pcntl, pdo_mysql", coverage: none }
+      - run: composer validate --strict --no-check-publish
+      - run: composer install --prefer-dist --no-progress --no-interaction
+      - run: vendor/bin/pint --test
+      - run: composer analyse -- --no-progress
+      - run: composer audit
+
+  backend-tests:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: school-erp/backend } }
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: ci-only, MYSQL_DATABASE: school_erp_test }
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping -uroot -pci-only" --health-interval=5s --health-timeout=5s --health-retries=20
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.4", extensions: "bcmath, gd, intl, pcntl, pdo_mysql", coverage: pcov }
+      - run: composer install --prefer-dist --no-progress --no-interaction
+      - run: cp .env.example .env && php artisan key:generate
+      - name: Tests with coverage (tenant isolation and architecture suites included)
+        run: php artisan test --coverage --min=80
+      - name: Queue and cache on real Redis
+        run: php artisan test tests/Integration
+        env: { REDIS_INTEGRATION: "1", REDIS_HOST: 127.0.0.1, REDIS_PORT: "6379" }
+      - name: OpenAPI drift check
+        run: |
+          php artisan migrate --force
+          php artisan openapi:export
+          git diff --exit-code ../docs/openapi.json
+        env: { DB_DATABASE: school_erp_test }
+      - name: Migrations roll back
+        run: php artisan migrate:rollback --force
+        env: { DB_DATABASE: school_erp_test }
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: school-erp/frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: school-erp/frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  e2e:
+    needs: [backend-tests, frontend]
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: ci-only, MYSQL_DATABASE: school_erp_e2e }
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping -uroot -pci-only" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.4", extensions: "bcmath, gd, intl, pcntl, pdo_mysql", coverage: none }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: school-erp/frontend/package-lock.json }
+      - run: composer install --prefer-dist --no-progress --no-interaction && cp .env.example .env && php artisan key:generate
+        working-directory: school-erp/backend
+      - run: npm ci && npx playwright install --with-deps chromium
+        working-directory: school-erp/frontend
+      - run: npm run e2e
+        working-directory: school-erp/frontend
+        env: { E2E_DB_DATABASE: school_erp_e2e, E2E_BROWSER_CHANNEL: "" }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-traces, path: school-erp/frontend/test-results, retention-days: 14 }
+
+  images:
+    needs: [backend-static, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - run: docker build -f docker/php/Dockerfile -t school-erp-app:ci .
+        working-directory: school-erp
+      - run: docker build -f docker/nginx/Dockerfile -t school-erp-web:ci .
+        working-directory: school-erp
+      - name: Start the whole stack and sign in through Nginx
+        working-directory: school-erp
+        run: |
+          cp .env.example .env
+          for key in DB_PASSWORD DB_MIGRATE_PASSWORD MYSQL_ROOT_PASSWORD REDIS_PASSWORD; do sed -i "s/^$key=$/$key=$(openssl rand -hex 16)/" .env; done
+          sed -i "s|^APP_KEY=$|APP_KEY=base64:$(openssl rand -base64 32)|" .env
+          export APP_IMAGE=school-erp-app:ci WEB_IMAGE=school-erp-web:ci
+          docker compose --profile dev up -d --wait nginx app horizon mysql redis mailpit || { docker compose logs; exit 1; }
+          docker compose exec -T app php artisan db:seed --force
+          curl -fsS localhost:8080/api/v1/health
+          curl -fsS -H 'Content-Type: application/json' -H 'Accept: application/json' \
+            -d '{"email":"owner@sunrise.test","password":"Chalk-Board-2026"}' localhost:8080/api/v1/auth/login > /dev/null
+      - uses: aquasecurity/trivy-action@0.33.1
+        with: { image-ref: "school-erp-app:ci", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1" }
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
