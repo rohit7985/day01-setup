@@ -14,6 +14,9 @@ use App\Http\Controllers\Api\v1\School\MemberController;
 use App\Http\Controllers\Api\v1\School\OverviewController;
 use App\Http\Controllers\Api\v1\School\RoleController;
 use App\Http\Controllers\Api\v1\SchoolProfileController;
+use App\Http\Controllers\Api\v1\Students\StudentController;
+use App\Http\Controllers\Api\v1\Students\StudentImportController;
+use App\Http\Controllers\Api\v1\Students\StudentRecordController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -125,6 +128,35 @@ Route::middleware(['auth:sanctum', 'account', 'tenant.resolve', 'throttle:api'])
         Route::post('holidays', [CatalogueController::class, 'storeHoliday'])->middleware('permission:holiday_calendar.manage');
         Route::patch('holidays/{holiday}', [CatalogueController::class, 'updateHoliday'])->middleware('permission:holiday_calendar.manage')->whereNumber('holiday');
         Route::delete('holidays/{holiday}', [CatalogueController::class, 'destroyHoliday'])->middleware('permission:holiday_calendar.manage')->whereNumber('holiday');
+
+        // Students (FR-STU). Rows are limited further by StudentAccess.
+        Route::get('students', [StudentController::class, 'index'])->middleware('permission:student.view');
+        Route::post('students', [StudentController::class, 'store'])->middleware('permission:student.create');
+        Route::get('students/export', [StudentController::class, 'export'])->middleware('permission:student.export');
+        Route::get('students/import/template', [StudentImportController::class, 'template'])->middleware('permission:admission.bulk_import');
+        Route::post('students/import', [StudentImportController::class, 'preview'])->middleware('permission:admission.bulk_import');
+        Route::get('students/import/{studentImport}', [StudentImportController::class, 'show'])->middleware('permission:admission.bulk_import')->whereNumber('studentImport');
+        Route::post('students/import/{studentImport}/confirm', [StudentImportController::class, 'confirm'])->middleware('permission:admission.bulk_import')->whereNumber('studentImport');
+        Route::get('students/{student}', [StudentController::class, 'show'])->middleware('permission:student.view')->whereNumber('student');
+        Route::patch('students/{student}', [StudentController::class, 'update'])->middleware('permission:student.update')->whereNumber('student');
+        Route::put('students/{student}/place', [StudentController::class, 'place'])->middleware('permission:student.transfer')->whereNumber('student');
+        Route::post('students/{student}/leave', [StudentController::class, 'leave'])->middleware('permission:student.deactivate')->whereNumber('student');
+        Route::post('students/{student}/return', [StudentController::class, 'comeBack'])->middleware('permission:student.deactivate')->whereNumber('student');
+        Route::get('guardians', [StudentRecordController::class, 'guardians'])->middleware('permission:student.sibling_link');
+        Route::post('students/{student}/guardians', [StudentRecordController::class, 'addGuardian'])->middleware('permission:student.update')->whereNumber('student');
+        Route::put('students/{student}/guardians/{guardian}', [StudentRecordController::class, 'linkGuardian'])->middleware('permission:student.sibling_link')->whereNumber(['student', 'guardian']);
+        Route::patch('students/{student}/guardians/{guardian}', [StudentRecordController::class, 'updateGuardian'])->middleware('permission:student.update')->whereNumber(['student', 'guardian']);
+        Route::delete('students/{student}/guardians/{guardian}', [StudentRecordController::class, 'removeGuardian'])->middleware('permission:student.update')->whereNumber(['student', 'guardian']);
+        Route::put('students/{student}/consents', [StudentRecordController::class, 'consents'])->middleware('permission:student.update')->whereNumber('student');
+        Route::get('students/{student}/photo', [StudentRecordController::class, 'photo'])->middleware('permission:student.view')->whereNumber('student');
+        Route::post('students/{student}/photo', [StudentRecordController::class, 'savePhoto'])->middleware('permission:student.update')->whereNumber('student');
+        Route::delete('students/{student}/photo', [StudentRecordController::class, 'deletePhoto'])->middleware('permission:student.update')->whereNumber('student');
+        Route::get('students/{student}/documents', [StudentRecordController::class, 'documents'])->middleware('permission:student.document.upload')->whereNumber('student');
+        Route::post('students/{student}/documents', [StudentRecordController::class, 'addDocument'])->middleware('permission:student.document.upload')->whereNumber('student');
+        Route::get('student-documents/{studentDocument}', [StudentRecordController::class, 'document'])->middleware('permission:student.document.upload')->whereNumber('studentDocument');
+        Route::patch('student-documents/{studentDocument}', [StudentRecordController::class, 'verifyDocument'])->middleware('permission:student.document.upload')->whereNumber('studentDocument');
+        Route::delete('student-documents/{studentDocument}', [StudentRecordController::class, 'deleteDocument'])->middleware('permission:student.document.upload')->whereNumber('studentDocument');
+        Route::post('sections/{section}/roll-numbers', [StudentController::class, 'numberSection'])->middleware('permission:roll_number.assign')->whereNumber('section');
 
         Route::get('subscription', [OverviewController::class, 'subscription'])->middleware('permission:subscription.view');
         Route::get('audit-logs', [OverviewController::class, 'auditLogs'])->middleware('permission:audit.view');

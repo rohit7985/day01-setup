@@ -14,6 +14,9 @@ use App\Domain\Identity\Actions\ProvisionRoles;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\SchoolMembership;
 use App\Domain\Identity\Support\RoleAssignment;
+use App\Domain\Students\Actions\AdmitStudent;
+use App\Domain\Students\Actions\PlaceStudent;
+use App\Domain\Students\Models\Student;
 use App\Domain\Tenancy\Actions\OnboardSchool;
 use App\Domain\Tenancy\Models\School;
 use App\Domain\Tenancy\Models\SubscriptionPlan;
@@ -88,6 +91,7 @@ class DemoSchoolsSeeder extends Seeder
 
                 $this->join($this->user(self::SHARED_USER, 'Meera Joshi'), $school, $spec['shared_role'], $assignment);
                 $this->academics($spec['domain']);
+                $this->students($spec['domain']);
             });
         }
     }
@@ -118,6 +122,42 @@ class DemoSchoolsSeeder extends Seeder
         Holiday::query()->create(['name' => 'Republic Day', 'name_hi' => 'गणतंत्र दिवस', 'starts_on' => ($year + 1).'-01-26', 'ends_on' => ($year + 1).'-01-26', 'type' => 'national']);
         $section = $session->classes()->where('numeric_level', 6)->firstOrFail()->sections()->firstOrFail();
         app(AssignTeacher::class)->classTeacher($section, $this->user('teacher@'.$domain, '')->id, $owner);
+    }
+
+    /** Invented children; the phone numbers are from the unassigned 90000 range used across the demo data. */
+    private function students(string $domain): void
+    {
+        if (Student::query()->exists()) {
+            return;
+        }
+
+        $owner = $this->user('owner@'.$domain, '')->id;
+        $year = AcademicSession::query()->where('status', AcademicSession::CURRENT)->firstOrFail();
+        $girls = ['Aditi', 'Kavya', 'Pooja', 'Nisha', 'Ritu', 'Sana'];
+        $boys = ['Arjun', 'Dev', 'Imran', 'Karan', 'Mohit', 'Rahul'];
+        $families = ['Yadav', 'Khan', 'Singh', 'Gupta', 'Maurya', 'Pandey'];
+        $place = app(PlaceStudent::class);
+        $child = 0;
+
+        foreach ($year->classes()->orderBy('numeric_level')->with('sections')->get() as $class) {
+            foreach ($class->sections as $section) {
+                for ($i = 0; $i < 5; $i++, $child++) {
+                    $girl = $child % 2 === 0;
+                    // Every sixth family has a second child here, which links brothers and sisters.
+                    $family = $child % 24;
+                    app(AdmitStudent::class)([
+                        'first_name' => ($girl ? $girls : $boys)[intdiv($child, 2) % 6], 'last_name' => $families[$family % 6],
+                        'dob' => ($year->start_date->year - 5 - $class->numeric_level).sprintf('-%02d-%02d', 1 + $child % 12, 1 + $child % 28),
+                        'gender' => $girl ? 'female' : 'male', 'section_id' => $section->id, 'admitted_on' => $year->start_date->toDateString(),
+                        'address_line1' => 'House '.(10 + $family), 'city' => 'Mariahu', 'state' => 'Uttar Pradesh', 'pin_code' => '222161',
+                        'guardians' => [['name' => 'Parent '.chr(65 + $family).' '.$families[$family % 6], 'mobile' => sprintf('90000%05d', 100 + $family), 'relation' => $family % 3 === 0 ? 'mother' : 'father']],
+                        'consents' => ['school_record', 'photo', 'messages'],
+                    ], $owner);
+                }
+
+                $place->numberByName($section);
+            }
+        }
     }
 
     private function user(string $email, string $name): User

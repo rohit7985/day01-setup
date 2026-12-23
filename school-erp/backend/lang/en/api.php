@@ -174,7 +174,7 @@ return [
         ],
         'section-in-use' => [
             'title' => 'Section is in use',
-            'detail' => 'Teachers have been assigned to this section, so it is kept for the record.',
+            'detail' => 'Students or teachers belong to this section, so it is kept for the record.',
         ],
         'subject-has-teacher' => [
             'title' => 'Subject has a teacher',
@@ -183,6 +183,38 @@ return [
         'item-in-use' => [
             'title' => 'Still in use',
             'detail' => 'Classes use this. Remove it from them first.',
+        ],
+        'possible-duplicate' => [
+            'title' => 'Already on the register?',
+            'detail' => 'A student with this name and date of birth exists: :numbers.',
+        ],
+        'student-left' => [
+            'title' => 'Student has left',
+            'detail' => 'This student is no longer active.',
+        ],
+        'student-active' => [
+            'title' => 'Still at school',
+            'detail' => 'This student is already active.',
+        ],
+        'student-not-placed' => [
+            'title' => 'No class this year',
+            'detail' => 'Give the student a class in the running year first.',
+        ],
+        'primary-guardian' => [
+            'title' => 'Main guardian',
+            'detail' => 'Make someone else the main guardian first.',
+        ],
+        'photo-consent-missing' => [
+            'title' => 'No consent for a photo',
+            'detail' => 'Record the guardian\'s consent for a photo first.',
+        ],
+        'import-nothing-valid' => [
+            'title' => 'Nothing to add',
+            'detail' => 'No row in this file can be added. Correct it and upload it again.',
+        ],
+        'import-already-used' => [
+            'title' => 'Already used',
+            'detail' => 'This upload was already added or has expired. Upload the file again.',
         ],
     ],
     'limits' => [
@@ -196,6 +228,24 @@ return [
     'subject_twice' => 'A subject is listed twice.',
     'subject_not_taught' => 'This subject is not taught in this section.',
     'not_a_teacher' => 'Choose an active staff member of this school.',
+    'image_unreadable' => 'This image could not be read.',
+    'roll_no_taken' => 'Roll number :number is taken in this section.',
+    'section_full' => 'This section is full (:capacity students).',
+    'section_other_year' => 'Choose a section of the same year.',
+    'guardian_twice' => 'This guardian is already linked to the student.',
+    'not_a_guardian' => 'Choose one of the student\'s guardians.',
+    'primary_guardian_needed' => 'A student needs one main guardian. Choose another one instead.',
+    'left_before_admitted' => 'The leaving date is before the admission date.',
+    'import_unreadable' => 'This file could not be read. Use the blank sheet, saved as Excel (.xlsx) or CSV.',
+    'import' => [
+        'missing_columns' => 'Columns missing: :columns. Use the blank sheet.',
+        'too_many_rows' => 'Upload at most :max students at a time.',
+        'empty' => 'There are no students in this file.',
+        'no_section' => 'There is no section :section in class :class this year.',
+        'roll_taken' => 'This roll number is already used in the section.',
+        'number_taken' => 'This admission number is already used.',
+        'child_twice' => 'A student with this name and date of birth is already listed.',
+    ],
     'unknown_field' => 'This field is not accepted.',
     'unknown_setting' => 'Unknown setting: :key.',
     'day_end_before_start' => 'School must end after it starts.',

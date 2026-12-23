@@ -15,6 +15,10 @@ use App\Domain\Identity\Models\SchoolMembership;
 use App\Domain\Identity\Models\UserInvitation;
 use App\Domain\Platform\Models\AuditLog;
 use App\Domain\Platform\Models\SupportTicket;
+use App\Domain\Students\Models\Guardian;
+use App\Domain\Students\Models\Student;
+use App\Domain\Students\Models\StudentDocument;
+use App\Domain\Students\Models\StudentImport;
 use App\Domain\Tenancy\Models\SchoolBranch;
 use App\Domain\Tenancy\Models\SchoolSetting;
 use App\Domain\Tenancy\Queries\SchoolSettings;
@@ -44,6 +48,9 @@ function foreignIds($test): array
             'section_id' => Section::query()->firstOrFail()->id, 'subject_id' => Subject::query()->firstOrFail()->id,
             'user_id' => $test->user('teacher@greenvalley.test')->id, 'from_date' => '2026-04-01',
         ])->id,
+        'student' => Student::query()->firstOrFail()->id,
+        'studentDocument' => StudentDocument::query()->create(['student_id' => Student::query()->firstOrFail()->id, 'title' => 'Green secret', 'file_path' => 'x', 'mime' => 'application/pdf', 'size_bytes' => 1])->id,
+        'studentImport' => StudentImport::query()->create(['academic_session_id' => AcademicSession::query()->firstOrFail()->id, 'total_rows' => 1, 'valid_rows' => 1, 'created_by' => 1])->id,
         'member' => $test->membership('teacher@greenvalley.test', $school)->id,
         'invitation' => UserInvitation::query()->create(['name' => 'Asha Rao', 'email' => 'asha@greenvalley.test', 'role_ids' => [1]])->id,
         'role' => Role::query()->create(['name' => 'custom_x', 'guard_name' => 'web', 'school_id' => $school->id, 'display_name' => 'Coach', 'is_system' => false])->id,
@@ -64,6 +71,7 @@ it('answers 404 for another school\'s record on every tenant route that takes an
         'holiday' => ['name' => 'X', 'starts_on' => '2026-05-01', 'ends_on' => '2026-05-01', 'type' => 'school'],
     ];
     $checked = 0;
+    [$section, $guardian] = $this->inSchool($this->sunrise(), fn () => [Section::query()->firstOrFail()->id, Guardian::query()->firstOrFail()->id]);
 
     foreach (Route::getRoutes() as $route) {
         if (! in_array('tenant.resolve', $route->gatherMiddleware(), true) || $route->parameterNames() === []) {
@@ -78,15 +86,25 @@ it('answers 404 for another school\'s record on every tenant route that takes an
             str_ends_with($route->uri(), '/subjects') => ['subjects' => []],
             str_ends_with($route->uri(), '/class-teacher') => ['user_id' => null],
             str_ends_with($route->uri(), '/teachers') => ['user_id' => $this->user('teacher@sunrise.test')->id, 'subject_id' => 1],
+            str_ends_with($route->uri(), '/roll-numbers') => [],
+            str_ends_with($route->uri(), '/place') => ['section_id' => $section, 'roll_no' => null],
+            str_ends_with($route->uri(), '/leave') => ['status' => 'withdrawn', 'left_on' => '2026-05-01', 'reason' => 'x'],
+            str_ends_with($route->uri(), '/return') => ['section_id' => $section],
+            str_ends_with($route->uri(), '/guardians') => ['name' => 'X', 'mobile' => '9000000001', 'relation' => 'father'],
+            str_contains($route->uri(), '/guardians/') => $route->methods()[0] === 'PUT' ? ['relation' => 'father'] : [],
+            str_ends_with($route->uri(), '/consents') => ['guardian_id' => $guardian, 'purposes' => []],
+            str_ends_with($route->uri(), '/photo') && $route->methods()[0] === 'POST' => ['photo' => UploadedFile::fake()->image('p.jpg', 200, 200)],
+            str_ends_with($route->uri(), '/documents') && $route->methods()[0] === 'POST' => ['title' => 'X', 'file' => UploadedFile::fake()->image('p.jpg', 200, 200)],
+            str_ends_with($route->uri(), '{studentDocument}') && $route->methods()[0] === 'PATCH' => ['verified' => true],
             default => $payload[$name] ?? [],
         };
-        $uri = str_replace(['api/v1/', '{'.$name.'}'], ['', (string) $ids[$name]], $route->uri());
+        $uri = str_replace(['api/v1/', '{'.$name.'}', '{guardian}'], ['', (string) $ids[$name], (string) $guardian], $route->uri());
 
-        $this->api($route->methods()[0], $uri, $body, as: 'admin@sunrise.test')->assertNotFound(); // holds every permission these routes need
+        expect($this->api($route->methods()[0], $uri, $body, as: 'admin@sunrise.test')->status())->toBe(404, $route->methods()[0].' '.$uri); // holds every permission these routes need
         $checked++;
     }
 
-    expect($checked)->toBeGreaterThanOrEqual(25);
+    expect($checked)->toBeGreaterThanOrEqual(45);
     $this->inSchool($this->greenValley(), function () use ($ids) {
         expect(SchoolBranch::query()->find($ids['branch'])->name)->toBe('Main Campus')
             ->and(Role::query()->find($ids['role'])->display_name)->toBe('Coach')
@@ -102,10 +120,12 @@ it('lists only the active school\'s records', function () {
     ]));
     $this->api('PUT', 'school/profile', ['city' => 'Jaunpur'], as: 'owner@greenvalley.test')->assertOk();
 
-    foreach (['members', 'invitations', 'branches', 'roles', 'support-tickets', 'audit-logs', 'school/profile', 'dashboard', 'subscription', 'streams', 'holidays', 'subjects', 'classes', 'teachers', 'academic-sessions'] as $uri) {
+    foreach (['members', 'invitations', 'branches', 'roles', 'support-tickets', 'audit-logs', 'school/profile', 'dashboard', 'subscription', 'streams', 'holidays', 'subjects', 'classes', 'teachers', 'academic-sessions', 'students'] as $uri) {
         $body = $this->api('GET', $uri.'?per_page=100', as: 'owner@sunrise.test')->assertOk()->getContent();
         expect($body)->not->toContain('greenvalley')->not->toContain('Green')->not->toContain('Coach');
     }
+
+    expect($this->api('GET', 'guardians?per_page=100', as: 'admin@sunrise.test')->assertOk()->json('data'))->toHaveCount($this->inSchool($this->sunrise(), fn () => Guardian::query()->count()));
 
     $roles = collect($this->api('GET', 'roles', as: 'owner@sunrise.test')->json('data'))->pluck('id');
     expect(Role::query()->whereIn('id', $roles)->pluck('school_id')->unique()->all())->toBe([$this->sunrise()->id]);

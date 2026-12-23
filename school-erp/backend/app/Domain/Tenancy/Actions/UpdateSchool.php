@@ -8,6 +8,7 @@ use App\Domain\Tenancy\Models\School;
 use App\Domain\Tenancy\Models\SchoolSetting;
 use App\Domain\Tenancy\Queries\SchoolSettings;
 use App\Support\Audit\AuditLogger;
+use App\Support\ImageCleaner;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -61,9 +62,8 @@ final class UpdateSchool
     {
         $school = $this->school();
         $old = $school->logo_path;
-        // Re-encoding drops metadata and anything hidden behind a valid image header.
         $path = $this->tenant->storagePath('branding/'.Str::ulid().'.png');
-        Storage::put($path, $this->reencode($file));
+        Storage::put($path, ImageCleaner::png($file->getContent(), 512));
         $school->logo_path = $path;
         $this->audit->saveWithAudit($school, 'school.logo_updated');
 
@@ -72,25 +72,6 @@ final class UpdateSchool
         }
 
         return $school;
-    }
-
-    private function reencode(UploadedFile $file): string
-    {
-        $source = imagecreatefromstring($file->getContent());
-        abort_if($source === false, 422);
-
-        $scale = min(1, 512 / max(imagesx($source), imagesy($source)));
-        $width = max(1, (int) round(imagesx($source) * $scale));
-        $height = max(1, (int) round(imagesy($source) * $scale));
-        $target = imagecreatetruecolor($width, $height);
-        imagealphablending($target, false);
-        imagesavealpha($target, true);
-        imagecopyresampled($target, $source, 0, 0, 0, 0, $width, $height, imagesx($source), imagesy($source));
-
-        ob_start();
-        imagepng($target, null, 6);
-
-        return (string) ob_get_clean();
     }
 
     private function school(): School

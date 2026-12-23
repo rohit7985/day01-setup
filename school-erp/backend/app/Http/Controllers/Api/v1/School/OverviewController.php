@@ -9,6 +9,7 @@ use App\Domain\Identity\Models\UserInvitation;
 use App\Domain\Platform\Actions\ManageTicket;
 use App\Domain\Platform\Models\AuditLog;
 use App\Domain\Platform\Models\SupportTicket;
+use App\Domain\Students\Models\Student;
 use App\Domain\Tenancy\Models\SchoolBranch;
 use App\Domain\Tenancy\Queries\SetupProgress;
 use App\Domain\Tenancy\Support\SubscriptionAccess;
@@ -59,8 +60,8 @@ class OverviewController
     {
         return response()->json(['data' => [
             'subscription' => new SubscriptionResource($access->current()),
-            // Student and staff usage joins here with their modules (Phases 2 and 3).
-            'usage' => ['branches' => SchoolBranch::query()->count()],
+            // Staff usage joins here in Phase 3.
+            'usage' => ['branches' => SchoolBranch::query()->count(), 'students' => Student::query()->where('status', Student::ACTIVE)->count()],
         ]]);
     }
 

@@ -8,6 +8,7 @@ use App\Domain\Academics\Models\AcademicSession;
 use App\Domain\Academics\Models\SchoolClass;
 use App\Domain\Academics\Models\Section;
 use App\Domain\Academics\Models\TeacherAssignment;
+use App\Domain\Students\Models\StudentEnrollment;
 use App\Support\Audit\AuditLogger;
 use App\Support\Http\ProblemException;
 use Illuminate\Database\Eloquent\Collection;
@@ -138,7 +139,7 @@ final class ManageClass
         DB::transaction(function () use ($section): void {
             $section->schoolClass->academicSession->assertOpen();
 
-            if (TeacherAssignment::query()->where('section_id', $section->id)->exists()) {
+            if (TeacherAssignment::query()->where('section_id', $section->id)->exists() || StudentEnrollment::query()->where('section_id', $section->id)->exists()) {
                 throw ProblemException::conflict('section-in-use');
             }
 

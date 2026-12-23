@@ -44,8 +44,15 @@ Related: `PRODUCT_REQUIREMENTS.md` (NFR-9), `SECURITY_POLICY.md`, `DECISIONS.md`
 
 **In the database since Phase 1:** D9 — name, email, phone (optional), password hash, two-step secret (encrypted),
 last sign-in time and IP, session device and IP, audit rows. D10 — school contact details, principal's name and
-phone (optional), and for invitations the invited person's name, email and phone. No student, guardian or employee
-records exist yet. Automatic deletion of old audit rows and invitations is **not** built (§5.1).
+phone (optional), and for invitations the invited person's name, email and phone. Automatic deletion of old audit rows and invitations is **not** built (§5.1).
+
+**In the database since Phase 2:** D1 — students: name, date of birth, gender, blood group (optional), photo
+(only with consent), mobile, email, address, previous school, admission number, dates of joining and leaving.
+Guardians: name, mobile, email, relation. Admission enquiries and applications: the same fields, before a child
+joins. Uploaded documents and Excel import files (the import file is deleted once processed, or after one day).
+D3 — enrolments and daily attendance. Consent records (§3.2).
+**Deliberately not collected yet:** every D2 field, guardian occupation and income. They have no use until the
+UDISE+ export exists; the columns arrive with it. There is no Aadhaar column at all.
 
 Nothing else may be collected. New data classes require an update to this table **before** the migration that adds the columns (enforced in review: "privacy inventory check").
 
@@ -63,6 +70,11 @@ Nothing else may be collected. New data classes require an update to this table 
 ### 3.2 Lawful basis & consent capture
 - The **school** captures guardian consent for students (and for children's data) through a consent artefact stored per student: `granted_at`, `version` of the notice text, `purposes[]`, `withdrawn_at`. `[VERIFIED - DPDP Act ss.6–7]`
 - Consent must be **freely given, specific, clear, unconditional, informed, and an unambiguous affirmative action** — so: unticked-by-default checkboxes, no bundling with admission, one purpose per checkbox, Hindi + English notice (NFR-7).
+- **Built in Phase 2** (`consent_records`): one row per student and purpose, with the guardian who agreed, who
+  recorded it, the notice version, and the dates given and withdrawn. Purposes: `school_record`, `photo`, `messages`,
+  `publicity`. A photo can be stored only while `photo` is active; withdrawing it deletes the photo. The school
+  records what the guardian said; guardians doing it themselves comes with the portal (Phase 6).
+  `[ASSUMPTION — the notice text and the purposes need review by counsel (Q3)]`
 - **Notice text** is versioned; consent records point at the exact version so a later notice change never rewrites history.
 - Withdrawal must be as easy as giving consent (a self-serve action in the parent/student portal) → sets `withdrawn_at`, raises a processing-restriction flag, and starts the §4.3 workflow.
 - Platform-level processing instructions (as processor) are recorded in the school's subscription terms.

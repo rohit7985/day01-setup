@@ -89,11 +89,13 @@ it('adds several classes at once, and names the ones that already exist', functi
     $this->api('POST', 'classes', ['academic_session_id' => $session, 'levels' => [13], 'sections' => ['A']], as: ADMIN)->assertStatus(422);
 });
 
-it('keeps a class that has sections, and a section that has had a teacher', function () use ($classes) {
+it('keeps a class that has sections, and a section that has had a teacher or students', function () use ($classes) {
     $class = $classes($this)[0];
     $this->api('DELETE', "classes/{$class['id']}", as: ADMIN)->assertJsonPath('code', 'class-in-use');
     $this->api('DELETE', "sections/{$class['sections'][0]['id']}", as: ADMIN)->assertJsonPath('code', 'section-in-use');
-    $this->api('DELETE', "sections/{$class['sections'][1]['id']}", as: ADMIN)->assertNoContent();
+    $this->api('DELETE', "sections/{$class['sections'][1]['id']}", as: ADMIN)->assertJsonPath('code', 'section-in-use'); // has students
+    $unused = $this->api('POST', "classes/{$class['id']}/sections", ['name' => 'C'], as: ADMIN)->assertCreated()->json('data.id');
+    $this->api('DELETE', "sections/$unused", as: ADMIN)->assertNoContent();
     $this->api('PATCH', "sections/{$class['sections'][0]['id']}", ['capacity' => 40, 'room' => '12'], as: ADMIN)->assertOk()->assertJsonPath('data.capacity', 40);
 });
 
