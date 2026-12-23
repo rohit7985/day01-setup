@@ -1,8 +1,8 @@
 # Testing Strategy — School ERP & HRMS
 
 Project: School ERP & HRMS (multi-tenant SaaS)
-Status: Phase 0 (Planning) — awaiting approval
-Last updated: 2026-12-18
+Status: in use since Phase 1; suites for later modules are planned
+Last updated: 2026-12-23
 Anchors: docs/DECISIONS.md (ADR-002, ADR-007, ADR-008, ADR-012), docs/PRODUCT_REQUIREMENTS.md (FR/NFR IDs)
 
 This document defines how the project proves correctness before every phase is called "done".
@@ -65,7 +65,7 @@ Every row must have automated tests. "Layer" indicates the minimum layer where t
 | 16 | Document permissions | FR-DOC-1..2, FR-PRT-2, ADR-009 | only authorized roles issue/see documents; signed URLs short-lived and policy-checked before issue; another tenant's object key → denied | Feature + Integration |
 | 17 | Excel import/export | FR-ADM2-5, FR-ATT-3, FR-EXM-2, FR-RPT-3 | bulk admission import (valid + row-error cases), attendance/marks export columns, tenant-prefixed export files, server-side pagination in exports | Feature |
 
-Additional required suites: architectural boundary tests enforcing `app/Modules/<Domain>/` separation
+Additional required suites: architectural boundary tests enforcing `app/Domain/<Domain>/` separation
 (ADR-001); OpenAPI spec diff (ADR-005 — spec committed, CI fails on unexplained breaking change);
 subscription expiry → read-only/export grace period with **no automatic deletion** (FR-TEN-6).
 
@@ -73,7 +73,8 @@ subscription expiry → read-only/export grace period with **no automatic deleti
 
 ## 3. Tenant isolation suite (top risk class)
 
-Runs as `tests/Feature/Tenancy/` + `tests/Integration/Tenancy/` + `frontend/e2e/tenant-isolation.spec.ts`.
+Runs as `backend/tests/Feature/Tenancy/TenantIsolationTest.php`, the tenancy rules in `backend/tests/Feature/Architecture/`,
+and `frontend/e2e/isolation.spec.ts`. The suite walks the route list, so a new route with an id is covered automatically.
 
 **Fixtures:** one seeder (`database/seeders/DemoSchoolsSeeder.php`) creates exactly two demo schools —
 **"Sunrise Public School"** and **"Green Valley Vidya Mandir"** — with deliberately *overlapping*
@@ -164,8 +165,20 @@ A phase (or feature slice) is done only when **all** are true:
 
 ## 6. CI pipeline (GitHub Actions)
 
-Workflow files: `.github/workflows/ci.yml` (push/PR), `.github/workflows/e2e.yml`,
-`.github/workflows/nightly.yml` (performance + audits), `.github/workflows/deploy.yml`.
+**Built:** one workflow, `.github/workflows/school-erp-ci.yml`, with the jobs `backend-static`, `backend-tests`,
+`frontend`, `e2e`, `images` and `gitleaks`. It has **not run yet**, because nothing has been pushed. Nightly and
+deploy workflows come later; the tables below remain the target.
+
+**Run locally** (from `school-erp/`):
+
+| What | Command |
+|---|---|
+| Everything quick | `make test` · `make lint` |
+| Redis tests | `REDIS_INTEGRATION=1 php artisan test --testsuite=Integration` with a throwaway Redis |
+| Browser journeys | `E2E_DB_DATABASE=school_erp_test make e2e` — this **wipes** the named database, and refuses any name without `e2e` or `test` in it |
+
+The browser run signs in with the demo accounts and scans every page for accessibility in English on a desktop
+and in Hindi on a dark phone screen. A "no access" page fails the scan, so a page cannot pass unseen.
 
 ### `ci.yml` jobs (run on every push and PR)
 
@@ -175,7 +188,7 @@ Workflow files: `.github/workflows/ci.yml` (push/PR), `.github/workflows/e2e.yml
 | `typecheck` | `npm ci` → `npm run typecheck` (`tsc --noEmit`), `npm run lint` (ESLint) | cache: npm (`actions/setup-node` with `cache: npm`) | eslint output |
 | `test-backend` | `composer install` → `cp .env.example .env` → `php artisan key:generate` → `php artisan test --coverage` | services: **mysql:8.4** (health-cmd `mysqladmin ping`), **redis** (image tag pinned in `docker-compose.yml` — Open question: exact Redis major), env `DB_*` pointing at service containers | Pest JUnit XML + clover coverage |
 | `test-frontend` | `npm ci` → `npm run test` (Vitest + Testing Library) | npm cache | coverage report |
-| `openapi` | regenerate l5-swagger spec → `git diff --exit-code` on committed spec, or diff vs base branch | — | spec diff |
+| `openapi` | `php artisan openapi:export` → `git diff --exit-code` on committed spec, or diff vs base branch | — | spec diff |
 | `build` | `npm run build` (Vite) + Docker build of app image (`docker buildx build`, layer cache via GHA cache) | — | image tarball (or pushed to GHCR with `sha-` tag) |
 | `e2e` | `docker compose up -d` (seed demo schools) → `npx playwright test` → `docker compose logs` on failure | depends on `build`; Playwright browser install cached by version | traces/videos on failure, retained 14 days |
 | `security-audit` | `composer audit --format=json` (fail on advisories ≥ high), `npm audit --audit-level=high`, gitleaks secret scan | — | audit JSON |

@@ -89,10 +89,13 @@ Legend for §5 matrix: **M** = manage (all actions), **V** = view/export only,
 **S** = scoped (self / own children / own classes only), **—** = denied.
 
 ### 4.1 School (school profile & settings)
-`school.view` `school.update` `school.branding.update` `branch.create` `branch.update`
+`school.view` `school.update` `school.branding.update` `school.settings.view` `school.settings.update`
+`branch.view` `branch.create` `branch.update`
 `academic_session.manage` `holiday_calendar.manage` `timing.manage` `department.manage`
 `designation.manage` `house.manage` `classroom.manage` `policy.manage`
 `document_template.manage`
+
+**People and access (added in Phase 1):** `member.view` `member.manage` `role.view` `role.manage`
 
 ### 4.2 Academics
 `academic_structure.view` `class.manage` `section.manage` `subject.manage`
@@ -172,8 +175,10 @@ Accountant holds `payroll.payment_export` + aggregate totals only (§6.4).
 `report.export` `report.udise_export` (configurable file export only — ADR-015)
 
 ### 4.18 Subscriptions (platform + owner)
-`subscription.view` `subscription.manage` `plan.manage` `feature_flag.manage`
-`school.activate` `school.suspend` `usage_stats.view`
+School: `subscription.view` `subscription.manage` `support_ticket.view` `support_ticket.create`
+Platform only, never assignable to a school role: `platform.dashboard` `platform.schools.view|create|suspend|resume`
+`platform.plans.view|update` `platform.subscriptions.view|update` `platform.support.grant`
+`platform.tickets.view|update` `platform.audit.view` `platform.health.view`
 
 ### 4.19 Audit
 `audit.view` `audit.export` (platform Super Admin + School Owner only)
@@ -209,7 +214,12 @@ Accountant holds `payroll.payment_export` + aggregate totals only (§6.4).
 ⁵ Admission fee recording only. ⁶ View own class leave requests, cannot approve.
 ⁷ Transport fee structure view for reconciliation. ⁸ Enquiry stage only (Front Office ships Phase 7).
 
-Feature gates overlay this matrix: e.g. a Starter-plan school gets 403 `feature_not_in_plan`
+**Where this table and the code differ, the code is stricter** (`RoleCatalogue`, 2026-12-23): only the Owner
+holds audit permissions (§4.19), and only HR and the Owner hold payroll view permissions (§6.4).
+Permission lists: `PermissionCatalogue`. Record-level rules for students, classes and children (R-CT, R-PC,
+R-SELF, R-EXM) arrive with those modules in Phases 2–5; only R-SUP is live.
+
+Feature gates overlay this matrix: e.g. a Starter-plan school gets 403 `feature-not-enabled`
 for `payroll.*` regardless of role (ADR-014).
 
 ## 6. Record-level authorization rules
@@ -260,7 +270,9 @@ FR-AUTH-5 rules — all must hold:
    without a new explicit grant.
 3. **Audited** — every request under a support grant writes an audit row (actor, school,
    route, before/after). Grant create/revoke also audited.
-4. **No impersonation** — FR-ADM-2: support never becomes the school user; responses carry
+4. **Read-only (Phase 1):** a grant covers only `school.view`, `school.settings.view`, `branch.view`, `member.view`,
+   `role.view`, `subscription.view`, `support_ticket.view`. Every write is refused.
+5. **No impersonation** — FR-ADM-2: support never becomes the school user; responses carry
    `X-Support-Grant` metadata shown in the support UI banner.
 
 ### 6.7 Rule → implementation map
@@ -277,7 +289,8 @@ FR-AUTH-5 rules — all must hold:
 ## 7. Custom roles, assignment, and Spatie mapping (ADR-006)
 
 ### 7.1 Custom role creation rules
-- Only `school.manage` holders (Owner, School Admin) may create roles; name unique per school.
+- Only `role.manage` holders (Owner, School Admin) may create roles; name unique per school. The 16 default
+  school roles can be viewed but not redefined, and only the Owner may put `audit.*` or `subscription.manage` on a role.
 - A custom role may only be granted permissions from the **platform catalogue** (§4); UI shows
   the catalogue grouped by module with subscription-locked modules greyed (still server-enforced).
 - Custom roles cannot be created with slug prefixes `platform_` (reserved).
@@ -295,8 +308,8 @@ FR-AUTH-5 rules — all must hold:
   (`class_teacher.assign`) and drive R-CT scoping.
 - Guardian↔student links are created by Admission Officer at enrolment and editable by School
   Admin; they are data, not roles (R-PC).
-- Changing a user's roles takes effect on next request after permission-cache flush
-  (`forgetCachedPermissions()`); logout-all is triggered when a role is revoked (FR-AUTH-3).
+- Changing a person's roles takes effect on their next request, because permissions are read from the
+  database each time (ADR-006). Suspending a person or a school ends their sessions there at once.
 
 ### 7.3 Database mapping to Spatie laravel-permission
 - `roles`: `id`, `name`, `slug` (unique with `school_id`), `school_id` (NULL for platform),
@@ -307,8 +320,7 @@ FR-AUTH-5 rules — all must hold:
   the same user in two schools gets different roles (school membership rows in
   `school_memberships` remain the source of truth for ADR-002 membership checks).
 - Use Spatie's `HasRoles` on `User`; scope helpers: `SchoolRole::forSchool($schoolId)`.
-- Caching: Spatie's permission cache is flushed on any role/permission write within the
-  tenant; cache keys tenant-prefixed per ADR-002.
+- Caching: Spatie's shared permission cache is **not** used for checks (ADR-006, amended 2026-12-23).
 
 ## 8. API enforcement pattern (middleware → policy → scope)
 

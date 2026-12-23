@@ -112,7 +112,7 @@ security/privacy (§3.5). §4 defines verification and traceability. §5 is the 
 The system is a **single multi-tenant SaaS product**, not a set of separately deployable systems.
 
 - **Modular monolith (ADR-001):** one Laravel 13 / PHP 8.4 application with business logic under
-  `app/Modules/<Domain>/` (Services/Actions), thin controllers, event-driven background work via
+  `app/Domain/<Domain>/` (Services/Actions), thin controllers, event-driven background work via
   Laravel Queues + Horizon (ADR-008). Module boundaries are enforced by convention and
   architectural tests; a later split-out (e.g., AI) requires a new ADR.
 - **Shared-database tenancy (ADR-002):** every tenant-owned table carries a non-null `school_id`
@@ -196,11 +196,11 @@ parents/students, desktop for accountant/HR/payroll.
 
 | Area | Constraint | ADR |
 |---|---|---|
-| Architecture | Modular monolith, `app/Modules/<Domain>/`, no microservices | ADR-001 |
+| Architecture | Modular monolith, `app/Domain/<Domain>/`, no microservices | ADR-001 |
 | Tenancy | Shared DB, `school_id` scoping, server-side tenant resolution | ADR-002 |
 | Backend | Laravel 13, PHP 8.4 pinned in Docker/CI, committed `composer.lock` | ADR-003 |
 | Frontend | React 19 + Vite + Tailwind 4 + shadcn/ui SPA; TanStack Query for all fetching; RHF + Zod | ADR-004 |
-| API | REST under `/api/v1`, Sanctum tokens, OpenAPI via l5-swagger, spec diffed in CI | ADR-005 |
+| API | REST under `/api/v1`, Sanctum tokens, OpenAPI via dedoc/scramble, spec diffed in CI | ADR-005 |
 | AuthZ | Spatie RBAC, per-school roles, Policies for record scope, subscription feature gate | ADR-006 |
 | Finance | `DECIMAL(12,2)`, no floats, reversal-not-delete, webhook-only payment confirmation | ADR-007 |
 | Async | Redis queue + Horizon; jobs carry `school_id` and re-derive tenant context | ADR-008 |
@@ -458,7 +458,7 @@ the student portal (§3.15). SRS keeps both usages verbatim; propose renumbering
 | ID | Requirement | Verification |
 |---|---|---|
 | EIF-1 | The system shall expose all business functionality as REST over HTTPS under `/api/v1`, consuming and producing `application/json` (UTF-8), with success and error envelopes as defined in API_DOCUMENTATION.md. | F |
-| EIF-2 | The system shall publish an OpenAPI 3 specification generated from l5-swagger annotations, commit it to the repository, and fail CI when the committed spec is out of date. | F (CI) |
+| EIF-2 | The system shall publish an OpenAPI 3 specification generated from the code by dedoc/scramble, commit it to the repository, and fail CI when the committed spec is out of date. | F (CI) |
 | EIF-3 | The system shall send transactional email (verification, password reset, notices, receipts) through a configured SMTP/API provider, queued with delivery status logged and bounded retries. | F |
 | EIF-4 | The system shall send SMS through a provider adapter with per-school sender ID and credentials, queued, honouring DLT/template rules applicable in India. | F, M |
 | EIF-5 | The system shall send WhatsApp messages only through the official Business API using opted-in template messages, and shall degrade to SMS/email when the channel is not configured. | M (pricing/consent: DECISIONS Q2) |

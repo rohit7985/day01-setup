@@ -1,6 +1,6 @@
 # System Architecture — School ERP & HRMS
 
-**Version:** 0.1 (Phase 0 draft) · Date: 2026-12-19 · Status: **draft for review**
+**Version:** 0.2 · Updated: 2026-12-23 · Status: **draft for review**
 Related: `DECISIONS.md` (ADR-001…015 — this document *implements* those decisions), `DATABASE_DESIGN.md`, `SRS.md` §2.1, `SECURITY_POLICY.md`, `DEPLOYMENT_GUIDE.md`, `API_DOCUMENTATION.md`.
 
 ---
@@ -85,6 +85,8 @@ app/
 └── Providers/
 ```
 
+**Built so far:** `Tenancy`, `Identity`, `Platform`. Each later module is added in its phase.
+
 **Module rules (enforced by architecture tests):**
 1. Controllers contain **no** business logic and **no** queries beyond calling an Action/Query class.
 2. State transitions happen only in Action classes (`WORKFLOWS.md`).
@@ -103,10 +105,11 @@ app/
 2  Nginx        TLS, size limits, rate limit, security headers        (SEC-*)
 3  Laravel      route → middleware stack:
 3a   auth:sanctum            → identity, token validity, logout-all check
-3b   tenant.resolve          → school_id from server-side membership context
-                             (client-sent school_id is only a selector, ADR-002)
+3b   tenant.resolve          → active school stored on the token, membership re-checked;
+                             a client-sent school_id may only confirm it (ADR-002, 005)
 3c   feature.gate            → subscription plan module flag (ADR-014)
-3d   permission:*            → Spatie permission check (tenant-scoped roles)
+3d   permission:*            → permission read from the database for this person in
+                             this school (tenant-scoped roles, ADR-006)
 3e   policy + FormRequest    → per-action policy, strict validation
 4  Query       scoped by SchoolScope global scope (BelongsToSchool)
 5  Action      domain logic / state transition / money math (DECIMAL)

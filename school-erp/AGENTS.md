@@ -6,15 +6,15 @@ safe, and honest. Read this before touching anything. Companion: `README.md` (wh
 
 ---
 
-## 1. Phase gate (currently: Phase 0 — planning only)
+## 1. Phase gate (currently: Phase 1 — foundation, built and awaiting approval)
 
-- **No application code** until the owner approves the Phase 0 documents: no `app/`, no
-  `src/`, no migrations, no dependency installs, no scaffolding commands.
+- **No Phase 2 work** (academics, students, admissions, attendance) until the owner approves Phase 1.
+  Fixes and improvements to Phase 1 are welcome.
 - **No remote pushes, no force-push, no file deletions, no history rewrites** without explicit
   approval.
 - Planning-document edits are welcome: keep cross-references intact (see §5).
 - **Never claim tests passed, coverage met, or a flow "works" unless you actually ran it.**
-  "Not executed" is a valid and preferred status. Zero tests exist today.
+  "Not executed" is a valid and preferred status. Last results: `docs/PROGRESS.md` §1.
 
 ---
 
@@ -85,9 +85,11 @@ spelled out in `docs/DATA_DICTIONARY.md` §16.
 
 ## 6. Engineering conventions (from Phase 1 on)
 
-- **Structure:** modular monolith per `SYSTEM_ARCHITECTURE.md` §3 — thin controllers, Actions for
+- **Structure:** modular monolith in `backend/app/Domain/<Module>` per `SYSTEM_ARCHITECTURE.md` §3 — thin controllers, Actions for
   logic/transitions, Queries for reads, Policies for authz, FormRequests for validation,
   Resources for JSON shape.
+- **Commands:** see `Makefile`. After changing an endpoint run `make openapi` and commit the result.
+- **Never** run `migrate:fresh`, or the browser tests, against a database you want to keep.
 - **Tests:** Pest; every FR gets tests at the layer named in `TESTING_STRATEGY.md` §2; the tenant
   isolation suite and architecture tests must stay green; bug fixes ship with a regression test.
 - **Migrations:** reversible (`down()` implemented), expand→migrate→contract on hot tables.

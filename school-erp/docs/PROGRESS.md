@@ -1,6 +1,6 @@
-# Progress — School ERP & HRMS (Phase 0 log)
+# Progress — School ERP & HRMS
 
-**Last updated:** 2026-12-19 · **Current phase:** 0 (Research & Planning) · **Status:** awaiting owner approval before Phase 1
+**Last updated:** 2026-12-23 · **Current phase:** 1 (Foundation) · **Status:** built and tested locally, waiting for owner approval
 Related: `DEVELOPMENT_ROADMAP.md` (plan), `DECISIONS.md` (ADRs + open questions), `docs/MARKET_RESEARCH.md`, `docs/research/*` (evidence).
 
 ---
@@ -8,16 +8,50 @@ Related: `DEVELOPMENT_ROADMAP.md` (plan), `DECISIONS.md` (ADRs + open questions)
 ## 1. Where we are
 
 ```
-Phase 0  ██████████████████████████   APPROVED by owner 2026-12-20 ✅
-Phase 1  ██████░░░░░░░░░░░░░░░░░░░░  Foundation — in progress (backend skeleton created)
+Phase 0  Research and planning   APPROVED 2026-12-20
+Phase 1  Foundation              BUILT 2026-12-23, waiting for owner approval
+Phase 2  Academics, students…    not started
 ```
 
-**Rule in force:** Phase 0 was approved on 2026-12-20; Phase 1 (Foundation) is now open per
-`DEVELOPMENT_ROADMAP.md` §2. Remote pushes and file deletions still require approval.
+**Rule in force:** Phase 2 does not start until the owner approves Phase 1. Pushing to a remote, deleting files
+and deploying also need approval.
+
+### Phase 1: what was run (2026-12-23, local machine: PHP 8.5, Node 22, MySQL 8.4)
+
+| Check | Result |
+|---|---|
+| Backend tests (Pest, real MySQL) | 132 passed, 1034 assertions; 2 skipped because they need Redis |
+| Those 2 against a real Redis 7.4 | passed |
+| Browser journeys (Playwright, real API and database) | 16 of 16 passed, including tenant isolation and accessibility scans |
+| Web app unit tests (Vitest) | 34 passed |
+| Pint, PHPStan level 6, TypeScript, ESLint | clean |
+| `composer audit`, `npm audit` | no known vulnerabilities |
+| OpenAPI export | 57 paths, 67 operations, committed |
+| Encrypted backup, restored into an empty database | worked; a restore over a non-empty database is refused |
+| Compose files | valid for development and production |
+
+### Phase 1: what was not run
+
+| Gap | Why | How to close it |
+|---|---|---|
+| Docker images never built; Nginx configuration never loaded | no permission for the Docker socket | `make up` on a machine with Docker access |
+| CI has never run | nothing has been pushed | push after approval |
+| Test coverage percentage unknown (gate: 80 %) | no coverage driver on this machine | measured by CI |
+| No load test, penetration test or production deployment | planned for Phase 8 | — |
+| Hindi wording not reviewed by a native speaker | needs a person | before GA |
+
+### Phase 1: known limits
+
+- Plan prices are empty until the owner sets them (Q1); subscriptions work without them.
+- Student and staff limits are stored but not counted until those records exist (Phases 2 and 3).
+- `export_jobs`, `number_sequences` and `system_health_checks` were moved to the phases that need them.
+- Files are kept on a private volume; S3 needs one extra package (`DEPLOYMENT_GUIDE.md` §2).
+- Names of default roles are shown in English in both languages.
+- PHPStan runs at level 6, not the planned maximum.
 
 ---
 
-## 2. Deliverable checklist (21)
+## 2. Phase 0 deliverable checklist (21)
 
 | # | Deliverable | Status | Notes |
 |---|---|---|---|
@@ -67,7 +101,7 @@ Phase 1  ██████░░░░░░░░░░░░░░░░░�
 
 ---
 
-## 4. Quality checks on this phase
+## 4. Quality checks on Phase 0
 
 | Check | Status |
 |---|---|
@@ -95,23 +129,16 @@ Phase 1  ██████░░░░░░░░░░░░░░░░░�
 | Q6 | Payment of Bonus primary text / gratuity gazette | rule seeds (kept configurable) | Research |
 | Q7 | CBSE chapter-level requirements | Phase 6 document checklist detail | Research |
 | Q8 | UDISE SDMS export/API format (vs DCF PDF layout) | Phase 4 export fidelity | Research |
-| Q9 | `users` uniqueness: global vs per-tenant email | Phase 1 identity design | Engineering |
+| Q9 | ~~`users` uniqueness~~ — resolved 2026-12-23: one account per email across the platform | — | Engineering |
 
 ---
 
-## 6. Next actions (in order) — Phase 1 (Foundation, `DEVELOPMENT_ROADMAP.md` §2)
+## 6. Next actions
 
-1. ✅ Owner approval received (2026-12-20); ADR-003 revised to Laravel 13.
-2. Backend: install packages (Sanctum, Spatie permission, Horizon, l5-swagger, Pest), modular
-   directory structure + architecture tests.
-3. Tenancy: `schools` / `school_memberships`, `SchoolScope`, tenant resolver, two seeded demo schools.
-4. Auth + RBAC: login/MFA/rate limits; 17 seeded roles; policies; permission middleware.
-5. Audit logging (append-only) + structured redacted logs + correlation ids.
-6. Subscriptions, plans, feature gates, plan-limit enforcement (ADR-014).
-7. Frontend shell: Vite/React scaffold, router, auth flow, layout, i18n, component library.
-8. Tenant isolation suite + architecture tests wired into CI (GitHub Actions).
-9. OpenAPI generation + drift check; API error envelope; pagination/filter conventions.
-10. Update this file at every step; report what was **actually executed** vs not.
+1. Owner: review Phase 1 and approve it, or say what to change.
+2. Build and start the Docker stack once on a machine with Docker access.
+3. After approval to push: let CI run, and fix anything it finds.
+4. After approval of Phase 2: academic sessions, classes and subjects first (`DEVELOPMENT_ROADMAP.md` §3).
 
 ---
 
@@ -132,3 +159,8 @@ Phase 1  ██████░░░░░░░░░░░░░░░░░�
 | 2026-12-20 | Test DB provisioned: MySQL user `school_erp` (owner-granted), DBs `school_erp` + `school_erp_test`; `phpunit.xml` switched from SQLite-in-memory to MySQL | Phase 1 |
 | 2026-12-20 | **Tests executed:** `php artisan test` → **4 passed / 7 assertions** (2 skeleton + 2 MySQL smoke tests incl. RefreshDatabase); `pint --test` passed; dev DB migrated (users/cache/jobs + sanctum + permission tables) | Phase 1 |
 | 2026-12-20 | Gap: no Redis locally (`redis-cli` absent) → Horizon/queue tests deferred to CI; no Docker access (socket root-only) | Phase 1 |
+| 2026-12-23 | **Phase 1 built:** tenancy, sign-in with two-step verification, 17 roles, invitations, school setup, subscriptions and plan gates, audit log, support access, platform console, web app (en/hi), Docker files, CI workflow | Phase 1 |
+| 2026-12-23 | Fixed: a new school's owner could be left without access by a stale shared permission cache (ADR-006 amended, regression test added) | Phase 1 |
+| 2026-12-23 | Fixed: the OpenAPI export wrote invalid empty schemas and described settings as a list | Phase 1 |
+| 2026-12-23 | Decided: cookie and bearer sessions, school held on the token, scramble instead of l5-swagger, one account per email (ADR-001, 004, 005, 006, 008) | Phase 1 |
+| 2026-12-23 | Development database migrated and seeded with the two demo schools; nothing dropped | Phase 1 |

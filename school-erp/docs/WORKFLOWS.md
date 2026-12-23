@@ -1,6 +1,6 @@
 # Workflows — School ERP & HRMS (business process specifications)
 
-**Version:** 0.1 (Phase 0 draft) · Date: 2026-12-19 · Status: **draft for review**
+**Version:** 0.2 · Updated: 2026-12-23 · Status: **draft for review**
 Related: `PRODUCT_REQUIREMENTS.md` (FR IDs), `DATABASE_DESIGN.md` §8 (state machines), `USER_ROLES_PERMISSIONS.md` (actors), `SRS.md` §3.1, `USER_STORIES.md`.
 
 **How to read:** each workflow lists actors, trigger, preconditions, the step sequence, state transitions, the data written, the audit requirement, and the failure/edge cases. State machines here are **authoritative** and must match `DATABASE_DESIGN.md` §8 — if they disagree, that is a doc bug to fix before Phase 1.
@@ -21,6 +21,7 @@ Related: `PRODUCT_REQUIREMENTS.md` (FR IDs), `DATABASE_DESIGN.md` §8 (state mac
 5. Data import step: students (CSV with preview/validation), employees, fee assignments. `[BR]` import is transactional per batch; rejected rows are reported with line numbers, never silently dropped.
 6. Owner marks setup complete → school status `active` `[AUDIT]`.
 **Edge cases:** invite expiry (7 days, resend); trial length configurable per plan; wizard abandoned → dashboard shows a "resume setup" checklist; setup completion is idempotent.
+**Built in Phase 1:** steps 1–3 and 6, invitation expiry and resend, and the resumable setup checklist (profile, settings, logo, people). Step 4 grows as each module ships; step 5 (imports) starts in Phase 2.
 **States:** `onboarding → active`. (Later: `suspended → offboarding → archived`, W12.)
 
 ---
@@ -175,6 +176,7 @@ Related: `PRODUCT_REQUIREMENTS.md` (FR IDs), `DATABASE_DESIGN.md` §8 (state mac
 4. Limit enforcement (students/staff/branches per plan) — server-side feature flags + counters; exceeding a hard limit blocks the specific action with an upgrade path, never partial data corruption.
 5. Suspension for abuse/security → immediate, with tenant notification and export window before `offboarding`.
 6. **Offboarding:** export bundle offered (CSV/JSON), then `archived`; retention/erasure per `PRIVACY_REQUIREMENTS.md` §5.
+**Built in Phase 1:** states and dates, hourly transitions, read-only after expiry, plan modules, the branch limit, suspend and resume with a reason. Online payment (step 2) comes in Phase 3; reminders in Phase 6; offboarding exports in Phase 8.
 **States:** `trial → active → past_due → expired → suspended`; school `onboarding → active → suspended → offboarding → archived`.
 
 ---

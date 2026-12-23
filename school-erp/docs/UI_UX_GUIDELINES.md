@@ -1,6 +1,6 @@
 # UI/UX Guidelines — School ERP & HRMS
 
-**Version:** 0.1 (Phase 0 draft) · Date: 2026-12-19 · Status: **draft for review**
+**Version:** 0.2 · Updated: 2026-12-23 · Status: **draft for review**
 Related: `PRODUCT_REQUIREMENTS.md` (NFR-3, NFR-6, NFR-7), `USER_STORIES.md` (jobs to be done), `SYSTEM_ARCHITECTURE.md` §6 (frontend stack), `DECISIONS.md` (ADR-004, ADR-010), `MARKET_RESEARCH.md` §2.3 (incumbent UI complaints we must not repeat).
 
 > **Market evidence driving these rules:** the most repeated complaints about incumbents are
@@ -103,7 +103,7 @@ Platform (schools, plans, support, health)                        [platform admi
 ## 5. Forms (RHF + Zod)
 
 1. **Schema = source of truth:** Zod schema drives both client validation and server rules; mismatches are a bug (contract tested).
-2. **Validation timing:** on blur + on submit (never error-spam while typing); first invalid field is focused on submit with an error summary at top (a11y).
+2. **Validation timing:** on blur + on submit (never error-spam while typing); first invalid field is focused on submit with an error summary at top (a11y). Exception: sign-in and forgotten-password screens validate on submit only, because an error appearing on blur moves the link the person is about to click.
 3. **Server errors** map into fields (`errors` map from the problem+json response) and preserve entered values.
 4. **Long flows are wizards** (setup, admission, payroll run) with a visible step indicator, saved draft, and resume (US-PR-1).
 5. **Destructive/irreversible = explicit:** buttons labelled with the verb ("Void invoice", not "OK"); confirmation names the object.

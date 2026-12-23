@@ -1,6 +1,6 @@
 # Privacy Requirements — School ERP & HRMS
 
-**Version:** 0.1 (Phase 0 draft) · Date: 2026-12-19 · Status: **draft for review**
+**Version:** 0.2 · Updated: 2026-12-23 · Status: **draft for review**
 Related: `PRODUCT_REQUIREMENTS.md` (NFR-9), `SECURITY_POLICY.md`, `DECISIONS.md` (ADR-011, ADR-012), `docs/research/_parts/DPDP.md`, `docs/research/REGULATORY_RAW.md` §A.
 
 > **This document is a product/engineering requirements spec, not legal advice, and it makes no
@@ -41,6 +41,11 @@ Related: `PRODUCT_REQUIREMENTS.md` (NFR-9), `SECURITY_POLICY.md`, `DECISIONS.md`
 | D9 | Auth & audit data | Email/phone, password hash, tokens, IP, user agent, `audit_logs` rows | System | Medium | Token lifetime + 12 months; audit log 12–24 months (see §6) |
 | D10 | Platform account data | Platform admin identity, subscription/payment for the school | School/owner | Medium | Account life + 12 months |
 | D11 | Device/telemetry | Error reports (stack traces), performance timings | System | Low–medium (may embed PII accidentally) | 30 days rolling; **PII scrubbing mandatory** (§5.4) |
+
+**In the database since Phase 1:** D9 — name, email, phone (optional), password hash, two-step secret (encrypted),
+last sign-in time and IP, session device and IP, audit rows. D10 — school contact details, principal's name and
+phone (optional), and for invitations the invited person's name, email and phone. No student, guardian or employee
+records exist yet. Automatic deletion of old audit rows and invitations is **not** built (§5.1).
 
 Nothing else may be collected. New data classes require an update to this table **before** the migration that adds the columns (enforced in review: "privacy inventory check").
 

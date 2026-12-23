@@ -1,6 +1,6 @@
 # Security Policy — School ERP & HRMS
 
-**Version:** 0.1 (Phase 0 draft) · Date: 2026-12-19 · Status: **draft for review**
+**Version:** 0.2 · Updated: 2026-12-23 · Status: **draft for review**
 Related: `PRODUCT_REQUIREMENTS.md` (NFR-8, NFR-11), `PRIVACY_REQUIREMENTS.md`, `DECISIONS.md` (ADR-011 security baseline, ADR-002 tenancy, ADR-005 auth), `TESTING_STRATEGY.md` §3 (tenant isolation), `USER_ROLES_PERMISSIONS.md` §8–9.
 
 > Security baseline: **OWASP ASVS L1** for the application, **OWASP Top 10 (2021)** as the minimum
@@ -25,10 +25,10 @@ Related: `PRODUCT_REQUIREMENTS.md` (NFR-8, NFR-11), `PRIVACY_REQUIREMENTS.md`, `
 
 | Control | Requirement |
 |---|---|
-| A-1 Passwords | Hashed with Argon2id (Laravel default bcrypt/argon2 configured to current OWASP guidance); min 12 chars; blocklist of common/school-name passwords; no password hint fields |
-| A-2 Brute force | Rate limit per IP **and** per account on login/password-reset/OTP: exponential backoff, temporary lock with user-visible unlock time; counts tested |
+| A-1 Passwords | Hashed with Argon2id; min 12 chars; blocklist of common/school-name passwords; no password hint fields |
+| A-2 Brute force | Rate limit per IP **and** per account on login/password-reset/OTP: 5 failures lock an account for 15 minutes and an address for 1 minute, with the wait shown; tested |
 | A-3 MFA | **Required** for platform admins at GA; optional + promoted for school owners/HR/payroll roles; TOTP-based, recovery codes hashed |
-| A-4 Sessions/tokens | Sanctum personal access tokens, scoped, revocable; logout-all on password change, role change, account disable; token list visible to the user |
+| A-4 Sessions/tokens | Sanctum personal access tokens, valid 12 h, revocable; the web app holds its token in an HttpOnly, Secure, SameSite=Strict cookie that scripts cannot read (ADR-005); logout-all on password change, role change, account disable; token list visible to the user |
 | A-5 Password reset | Single-use, time-limited, opaque tokens; no user enumeration (identical response for existing/non-existing); no token in referrer/log |
 | A-6 SSO/federation | Not in v1 (documented non-goal) |
 | A-7 Account lifecycle | Disable-on-exit for employees; re-activation requires re-auth; dormant accounts (>90 days inactive) flagged to admins |
@@ -144,3 +144,9 @@ No ISO 27001 / SOC 2 / PCI-DSS certification; no "bank-grade security" marketing
 | SEC-10 | Audit rows immutable (no update/delete endpoints exist) | Arch test |
 | SEC-11 | Rate limiting returns 429 on brute-force attempts | Feature test |
 | SEC-12 | Secrets absent from the repo and from any log line | Gitleaks + log canary test |
+
+**Status after Phase 1 (2026-12-23).** SEC-1, 2, 3, 4, 5, 8, 10 and 11 have passing automated tests in
+`backend/tests/Feature`. SEC-12: the log canary test passes; Gitleaks is set up in CI but has not run yet.
+SEC-9: production settings are fixed in the Docker files, but the images have not been built yet. SEC-7:
+only the school logo can be uploaded today, and its content is checked. SEC-6 comes with payments in Phase 3.
+A-7 dormant-account flags are not built.

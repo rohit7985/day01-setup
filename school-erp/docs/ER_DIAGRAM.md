@@ -1,6 +1,6 @@
 # ER Diagrams — School ERP & HRMS
 
-Version: 0.1 (Phase 0 draft) · Date: 2026-12-18
+Version: 0.2 · Updated: 2026-12-23 (§1 matches the Phase 1 migrations)
 Source of truth: these diagrams mirror docs/DATABASE_DESIGN.md and must be updated with every
 schema migration. Column-level detail: docs/DATA_DICTIONARY.md.
 
@@ -21,7 +21,12 @@ erDiagram
     subscription_plans ||--o{ plan_modules : gates
     users ||--o{ school_memberships : joins
     users ||--o{ personal_access_tokens : owns
-    roles ||--o{ school_memberships : grants
+    schools ||--o{ user_invitations : invites
+    schools ||--o{ support_tickets : raises
+    schools ||--o{ support_access_grants : opened_to
+    subscriptions ||--o{ subscription_events : history
+    users ||--o{ model_has_roles : holds
+    roles ||--o{ model_has_roles : "given per school"
     roles ||--o{ role_has_permissions : contains
     permissions ||--o{ role_has_permissions : granted_via
 
@@ -62,7 +67,7 @@ erDiagram
     plan_modules {
         bigint id PK
         bigint plan_id FK
-        varchar module_key "fees/payroll/..."
+        varchar module_code "fees/payroll/..."
     }
     subscriptions {
         bigint id PK
@@ -76,9 +81,8 @@ erDiagram
     }
     users {
         bigint id PK
-        bigint school_id FK "nullable=platform admin"
         varchar name
-        varchar email U "unique per (school_id,email)"
+        varchar email U "unique across the platform"
         varchar phone
         varchar password
         datetime email_verified_at
@@ -91,10 +95,9 @@ erDiagram
         bigint id PK
         bigint user_id FK
         bigint school_id FK
-        bigint role_id FK "school-scoped role"
-        varchar status "active/invited/suspended"
-        bool is_default_school
-        datetime last_accessed_at
+        bigint primary_branch_id "nullable"
+        varchar status "active/suspended"
+        datetime joined_at
     }
     roles {
         bigint id PK
@@ -107,6 +110,36 @@ erDiagram
         bigint id PK
         varchar name U "e.g. fee.receipt.cancel"
         varchar module "tenant module grouping"
+    }
+    model_has_roles {
+        bigint role_id FK
+        bigint model_id FK "user"
+        bigint school_id "0 = platform"
+    }
+    user_invitations {
+        bigint id PK
+        bigint school_id FK
+        varchar email
+        json role_ids
+        char token_hash U
+        datetime expires_at
+    }
+    subscription_events {
+        bigint id PK
+        bigint subscription_id FK
+        varchar event "append-only"
+    }
+    support_tickets {
+        bigint id PK
+        bigint school_id FK
+        varchar severity "S1..S4"
+        varchar status
+    }
+    support_access_grants {
+        bigint id PK
+        bigint school_id FK
+        json permissions "read-only"
+        datetime expires_at
     }
 ```
 

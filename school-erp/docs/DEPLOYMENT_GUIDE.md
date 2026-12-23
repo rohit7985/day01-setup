@@ -1,6 +1,6 @@
 # Deployment Guide — School ERP & HRMS
 
-**Version:** 0.1 (Phase 0 draft) · Date: 2026-12-19 · Status: **draft for review**
+**Version:** 0.2 · Updated: 2026-12-23 · Status: §2–4 match the files in the repo. **The images have not been built and nothing has been deployed yet**
 Related: `DECISIONS.md` (ADR-013 deployment, ADR-009 storage, ADR-008 queues), `SECURITY_POLICY.md` §7 (infra controls), `TESTING_STRATEGY.md` §6 (CI/CD gates), `SYSTEM_ARCHITECTURE.md` §8.
 
 > **Golden rules:** no destructive command against production without explicit human approval;
@@ -29,13 +29,15 @@ Same images everywhere; only env files and scaling differ (ADR-013).
 |---|---|---|
 | `nginx` | TLS termination, static SPA, reverse proxy to php-fpm | security headers, rate limits, request size caps |
 | `app` (php-fpm) | Laravel 13 / PHP 8.4-FPM | stateless; scale horizontally |
-| `queue` | `queue:work` (Redis) | separate deployment; scale per queue lag |
 | `scheduler` | `schedule:run` every minute | single instance (leader by convention: only one replica) |
-| `horizon` | Laravel Horizon dashboard + supervisors | metrics for queue health (ADR-008) |
+| `horizon` | Laravel Horizon: runs the queue workers | metrics for queue health (ADR-008) |
+| `migrate` | one-off migrations | uses its own database user; the app user cannot change tables (S-3) |
+| `backup` | encrypted dump, on demand or by cron | profile `backup` |
+| `mailpit` (dev only) | catches outgoing email | `http://localhost:8025`, profile `dev` |
 | `mysql` | MySQL 8.4 LTS | InnoDB, utf8mb4; backups below |
 | `redis` | cache + queues | separate logical prefixes; no authoritative data |
-| `storage` | S3-compatible (MinIO in dev/staging; managed S3 in prod) | private buckets, versioning on |
-| `frontend` (dev only) | Vite dev server | in prod, SPA is pre-built static files served by nginx |
+| file storage | a private volume shared by the app containers | for S3: install `league/flysystem-aws-s3-v3`, set `FILESYSTEM_DISK=s3` |
+| web app | built into the nginx image | for development run `make dev-web` |
 
 **Production host baseline (Ubuntu LTS):** unattended security updates, ufw (SSH + 80/443 only), key-only SSH, no root login, Docker + Compose plugin, NTP, log rotation, fail2ban or equivalent rate limiting (SEC-S-6).
 
@@ -50,7 +52,7 @@ Same images everywhere; only env files and scaling differ (ADR-013).
 | `DB_*` | MySQL | app user has **DML only**; migrations run as a separate user (SEC-S-3) |
 | `REDIS_*` | cache/queue | distinct prefixes per environment |
 | `FILESYSTEM_*`, `S3_*` | object storage | private bucket; no public ACLs |
-| `SANCTUM_STATEFUL_DOMAINS`, `SESSION_*` | auth | `secure`, `http_only`, `same_site=lax` |
+| `SECURE_COOKIES`, `TOKEN_TTL_MINUTES`, `AUTH_REQUESTS_PER_MINUTE` | auth | `true`, 720, 60; the cookie is always HttpOnly and SameSite=Strict |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | payments | webhook secret verified per `API_DOCUMENTATION.md` §4 |
 | `MAIL_*`, `SMS_*`, `WHATSAPP_*` | notification channels | provider keys, per-tenant counters |
 | `AUDIT_RETENTION_MONTHS`, `TELEMETRY_RETENTION_DAYS` | retention | see `PRIVACY_REQUIREMENTS.md` §5.1 |
@@ -62,14 +64,16 @@ Secrets come from the environment/secret manager — **never** from the repo (SE
 
 ## 4. Local development
 
+See `README.md` for both ways to run it. In short, with Docker:
+
 ```bash
-git clone <repo> && cd school-erp
-cp .env.example .env            # then edit
-make up                         # docker compose up -d (nginx, app, queue, scheduler, mysql, redis, minio)
-make install                    # composer install + npm ci + key:generate + migrate + seed
-make test                       # pest (unit/feature/isolation)
-make dev                        # vite dev server + php artisan serve (if not using compose)
+cp .env.example .env            # fill in every empty value
+make up && make seed            # http://localhost:8080, email at http://localhost:8025
 ```
+
+Without Docker (MySQL 8.4 only; Redis optional): `make dev-api` and `make dev-web`, then http://localhost:5180.
+In production, create the first administrator with `make admin EMAIL=… NAME="…"`; the demo schools are never seeded there.
+
 - `seed` creates **two demo schools** so tenant isolation is visible locally and in E2E (ADR-012).
 - Seeded data is synthetic — **no production data in lower environments** (SEC-S-8).
 - Seeders are idempotent and must run in < 60 s (US-EN-4).

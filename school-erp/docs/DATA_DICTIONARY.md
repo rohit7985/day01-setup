@@ -1,6 +1,6 @@
 # Data Dictionary — School ERP & HRMS
 
-**Version:** 0.1 (Phase 0 draft) · Date: 2026-12-19 · DBMS: MySQL 8.4 (InnoDB, `utf8mb4`, `utf8mb4_0900_ai_ci`)
+**Version:** 0.2 · Updated: 2026-12-23 (§1–2 match the Phase 1 migrations, later sections are design) · DBMS: MySQL 8.4 (InnoDB, `utf8mb4`, `utf8mb4_0900_ai_ci`)
 Related: `DATABASE_DESIGN.md` (conventions, state machines, unique keys), `ER_DIAGRAM.md` (Mermaid ERs — keep in sync), `SRS.md` §3.4, `PRIVACY_REQUIREMENTS.md` §2 (data classes).
 
 > **Status:** design-level dictionary produced in Phase 0 from the domain model. **Authoritative for
@@ -46,6 +46,8 @@ Tenant master. Data class D10.
 | lat, lng | DECIMAL(10,7) NULL | DCF 1.9 requires decimal degrees |
 | status | VARCHAR(32) NN | `onboarding, active, suspended, offboarding, archived` (§8 state machine) |
 | established_on | DATE NULL | |
+| principal_name, principal_phone | VARCHAR(255), VARCHAR(20) NULL | |
+| suspension_reason | VARCHAR(500) NULL | shown to the platform team |
 IX: `uk(code)`, `uk(slug)`, `ix(status)`
 
 ### `school_branches`
@@ -54,17 +56,17 @@ Multi-branch (Enterprise, FR-TEN-3). **`school_id`** FK NN.
 
 ### `school_settings`
 Tenant key/value configuration (FR-TEN-4).
-**`school_id`** · `key VARCHAR(128)`, `value JSON`, `type VARCHAR(16)` (`string|int|bool|json`). U: `(school_id, key)`.
+**`school_id`** · `key VARCHAR(128)`, `value JSON`, `updated_by NULL`. Allowed keys and their rules live in `SettingsCatalogue`. U: `(school_id, key)`.
 Not a primary query filter (hot filters get real columns — `DATABASE_DESIGN` §6).
 
 ### `subscription_plans` *(platform)*
-`code` U, `name`, `tier ENUM-ish` (`starter|professional|enterprise`), `modules JSON` (feature list), `limits JSON` (students/staff/branches), `price_monthly DECIMAL(12,2)`, `price_annual DECIMAL(12,2)`, `is_active`, `sort_order`. Prices configurable in admin console (PRD §5).
+`code` U, `name`, `tier ENUM-ish` (`starter|professional|enterprise`), modules in `plan_modules`, `limits JSON` (students/staff/branches), `price_monthly`, `price_annual DECIMAL(12,2) NULL` (NULL = not set yet), `trial_days`, `grace_days`, `is_active`, `sort_order`. Prices configurable in admin console (PRD §5).
 
 ### `plan_modules` *(platform)*
-`plan_id FK`, `module_code VARCHAR(64)` (matches `Domain/<Module>`), `is_enabled TINYINT(1)`. U: `(plan_id, module_code)`. Source for the feature-gate middleware (ADR-014).
+`plan_id FK`, `module_code VARCHAR(64)`, `is_enabled TINYINT(1)`. U: `(plan_id, module_code)`. Source for the feature-gate middleware (ADR-014).
 
 ### `subscriptions`
-**`school_id`** FK NN · `plan_id FK` · `status` (`trial, active, past_due, expired, suspended`) · `started_at`, `trial_ends_at`, `current_period_start`, `current_period_end`, `grace_ends_at` · `billing_cycle` (`monthly|annual`) · `cancelled_at NULL`. IX: `(school_id, status)`, `(status, current_period_end)`.
+**`school_id`** FK NN **U** (one row per school; history in `subscription_events`) · `price DECIMAL(12,2) NULL` agreed for this school · `plan_id FK` · `status` (`trial, active, past_due, expired, suspended`) · `started_at`, `trial_ends_at`, `current_period_start`, `current_period_end`, `grace_ends_at` · `billing_cycle` (`monthly|annual`) · `cancelled_at NULL`. IX: `(school_id, status)`, `(status, current_period_end)`.
 
 ### `subscription_events` *(append-only)*
 **`school_id`** · `subscription_id FK` · `event VARCHAR(32)` (`created, renewed, upgraded, downgraded, past_due, expired, suspended, resumed`) · `payload JSON` · `actor_type` (`system|platform_admin|owner`) · `actor_id NULL`. **Immutable.**
@@ -75,7 +77,7 @@ Not a primary query filter (hot filters get real columns — `DATABASE_DESIGN` �
 | id | PK | |
 | school_id | BIGINT UNSIGNED NULL | NULL = platform action |
 | actor_user_id | BIGINT UNSIGNED NULL | NULL = system |
-| actor_type | VARCHAR(24) | `user, system, job, webhook, support` |
+| actor_type | VARCHAR(24) | `user, system, platform, support` (`job, webhook` later) |
 | action | VARCHAR(64) | e.g. `payroll_run.approve` |
 | entity_type, entity_id | VARCHAR(64), BIGINT | |
 | before_json, after_json | JSON NULL | redacted diff (no secrets/PII beyond need) |
@@ -86,15 +88,18 @@ IX: `(school_id, created_at)`, `(school_id, entity_type, entity_id)`, `(actor_us
 **No UPDATE/DELETE API exists** (arch test SEC-10).
 
 ### `support_tickets` *(platform + tenant views)*
-**`school_id`** · `raised_by_user_id` · `subject`, `body` · `severity` (`S1…S4` per `TESTING_STRATEGY.md` §8) · `status` (`open, pending, resolved, closed`) · `assigned_to NULL` · `resolved_at`.
+**`school_id`** · `raised_by_user_id` · `subject`, `body` · `severity` (`S1…S4` per `TESTING_STRATEGY.md` §8) · `status` (`open, pending, resolved, closed`) · `resolution_note NULL` · `resolved_at`.
 
-### `export_jobs`
+### `support_access_grants` *(R-SUP)*
+**`school_id`** · `granted_to_user_id FK` · `granted_by` · `permissions JSON` (read-only list) · `justification VARCHAR(500)` · `expires_at` (≤ 24 h) · `revoked_at NULL`. IX: `(granted_to_user_id, school_id, expires_at)`.
+
+### `export_jobs` *(not created yet — Phase 2)*
 **`school_id`** · `requested_by_user_id` · `type VARCHAR(64)` (`students_xlsx, udise_dcf, payroll_pdf, …`) · `filters JSON` · `status` (`queued, running, done, failed`) · `file_path`, `file_expires_at`, `row_count`, `error`. IX: `(school_id, status, created_at)`. Stamped with tenant + actor (PRV-8).
 
-### `system_health_checks` *(platform)*
+### `system_health_checks` *(not created — health is checked live; history if needed in Phase 8)*
 `check VARCHAR(64)` (`db, redis, storage, queue, scheduler`), `status`, `latency_ms`, `detail JSON`, `checked_at`. IX: `(check, checked_at)`.
 
-### `number_sequences`
+### `number_sequences` *(not created yet — Phase 2, with admission numbers)*
 Race-safe numbering (admission/invoice/receipt/TC/payslip no.): **`school_id`** · `scope VARCHAR(32)` · `period_key VARCHAR(16)` (e.g. `2026-27`, `2026-04`) · `last_value INT`. **U: `(school_id, scope, period_key)`.** Updated with `SELECT … FOR UPDATE` only.
 
 ---
@@ -107,30 +112,33 @@ Platform identity (a user may belong to several schools). Data class D9.
 |---|---|---|
 | id | PK | |
 | name | VARCHAR(125) | |
-| email | VARCHAR(190) | **global** uniqueness at application level (platform logins) |
+| email | VARCHAR(255) U | unique across the platform |
 | phone | VARCHAR(15) NULL | |
 | password | VARCHAR(255) | Argon2id hash (SEC-A-1) |
-| email_verified_at, phone_verified_at | DATETIME NULL | |
+| email_verified_at | DATETIME NULL | |
 | mfa_secret, mfa_enabled | TEXT/TINYINT | encrypted at rest; required for platform admin (FR-AUTH-2) |
-| mfa_recovery_codes | TEXT NULL | hashed |
+| mfa_recovery_codes | TEXT NULL | list of SHA-256 hashes, each usable once |
+| mfa_last_step | BIGINT NULL | stops a code being used twice |
 | last_login_at, last_login_ip | DATETIME/VARCHAR | |
-| status | VARCHAR(16) | `active, invited, disabled` |
+| status | VARCHAR(16) | `active, disabled` (invited people are in `user_invitations` until they join) |
 | locale | CHAR(5) | `en` / `hi` (ADR-010) |
-| deleted_at | DATETIME NULL | account erasure/soft-disable |
-U: `(email)`. **Note:** `DATABASE_DESIGN.md` §5 lists a tenant-scoped `users` unique — if multi-school membership is used, uniqueness is global and membership is explicit; **decision to reconcile in Phase 1** (open item).
+U: `(email)`. One person, one account, several schools (decided 2026-12-23, `DECISIONS.md`).
+
+### `user_invitations`
+**`school_id`** · `name`, `email`, `phone NULL` · `role_ids JSON` · `token_hash CHAR(64) NULL U` (SHA-256) · `expires_at` · `last_sent_at`, `accepted_at`, `revoked_at NULL` · `invited_by NULL`. IX: `(school_id, email)`.
 
 ### `school_memberships`
 **`school_id`** · `user_id FK` · `status` (`active, invited, suspended`) · `primary_branch_id NULL` · `invited_by NULL` · `joined_at`. **U: `(school_id, user_id)`.** *This row is the only legitimate source of tenant context* (ADR-002).
 
 ### `roles` *(spatie, tenant-scoped)*
-`school_id BIGINT UNSIGNED NULL` — **NULL = platform role**, otherwise tenant role (ADR-006). `name`, `guard_name`. **U: `(school_id, name)`** (NULL-safe: use a sentinel `0` or unique index over generated key — decided in migration).
+`school_id BIGINT UNSIGNED NULL` — **NULL = platform role**, otherwise tenant role (ADR-006). `name` (fixed slug), `display_name`, `description`, `is_system`, `guard_name`. **U: `(school_id, name, guard_name)`**.
 `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions` = spatie tables (extended with `school_id` on `model_has_roles`/`role_has_permissions` where needed for tenant filtering).
 
 ### `password_resets` / `personal_access_tokens`
-Standard Laravel: `email|token_hash`, `created_at`; tokens: `tokenable_type/id`, `name`, `token` (hashed), `abilities`, `last_used_at`, `expires_at`. Tokens revoked on password/role change (SEC-A-4).
+Standard Laravel: `email|token_hash`, `created_at`; tokens: `tokenable_type/id`, `name`, `token` (hashed), `abilities`, `last_used_at`, `expires_at`, `active_school_id NULL` (the school this session is in), `ip_address`. Tokens revoked on password/role change (SEC-A-4).
 
-### `login_attempts` *(or rate-limit store in Redis; table optional)*
-`identifier VARCHAR(190)`, `ip VARCHAR(45)`, `attempted_at`, `successful TINYINT(1)`. Supports per-account backoff (SEC-A-2) if not using Redis-only counters.
+### `login_attempts`
+Not created: counters live in the cache; failures and successes are in `audit_logs`.
 
 ---
 

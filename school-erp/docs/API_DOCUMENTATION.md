@@ -1,9 +1,9 @@
 # API Documentation — School ERP & HRMS (`/api/v1`)
 
-**Version:** 0.1 (Phase 0 draft) · Date: 2026-12-19 · Status: **draft for review**
+**Version:** 0.2 · Updated: 2026-12-23 · Status: §1–3.1, 3.9, 6, 7 describe the running Phase 1 API; the other modules are the plan
 Related: `DECISIONS.md` (ADR-005 REST + Sanctum, ADR-002 tenancy, ADR-007 money), `SYSTEM_ARCHITECTURE.md` §4–5, `USER_ROLES_PERMISSIONS.md` §8 (enforcement chain), `SECURITY_POLICY.md` §5.
 
-> **Source of truth:** the OpenAPI 3.1 document generated from code (l5-swagger) — this file is the
+> **Source of truth:** the OpenAPI 3.1 document generated from code (`docs/openapi.json`, dedoc/scramble) — this file is the
 > human-readable companion. CI fails if an endpoint exists without a spec entry (SEC/API US-EN-3).
 > All paths are relative to the base URL `https://<host>/api/v1`.
 
@@ -13,9 +13,9 @@ Related: `DECISIONS.md` (ADR-005 REST + Sanctum, ADR-002 tenancy, ADR-007 money)
 
 | Topic | Rule |
 |---|---|
-| Auth | `Authorization: Bearer <sanctum-token>`; no cookies for API calls |
+| Auth | API clients: `Authorization: Bearer <token>`. Web app: header `X-Client: web` and an HttpOnly cookie the server sets (ADR-005). Tokens last 12 hours |
 | Content type | `application/json; charset=utf-8` (except file upload `multipart/form-data`) |
-| Tenancy | **Never send `school_id` to prove tenancy.** The active tenant comes from your token's membership context. A `school_id` field, where present, is a *selector* that must match an active membership, else `403` |
+| Tenancy | **Never send `school_id` to prove tenancy.** The active school is stored with your token and changes only through `POST /auth/switch-tenant`. A `school_id` you send can only confirm it; anything else is `403 tenant-mismatch` |
 | IDs | Resource ids are integers in paths; business numbers (`invoice_number`, `receipt_number`) in payloads |
 | Dates | ISO-8601 date `YYYY-MM-DD`; instants ISO-8601 UTC with `Z`; display timezone `Asia/Kolkata` |
 | Money | **Strings with 2 decimals** in JSON (`"1234.50"`), currency `INR` — never floats |
@@ -35,6 +35,7 @@ Single resources return the object in `data`. Collections return `data: []` + `m
 ```json
 {
   "type": "https://host/api/v1/errors/validation",
+  "code": "validation",
   "title": "Validation failed",
   "status": 422,
   "detail": "The given data was invalid.",
@@ -43,7 +44,9 @@ Single resources return the object in `data`. Collections return `data: []` + `m
   "correlation_id": "3f6c…"
 }
 ```
-| HTTP | `type` suffix | When |
+`code` is stable and safe to branch on; `title` and `detail` are translated.
+
+| HTTP | `code` | When |
 |---|---|---|
 | 400 | `bad-request` | Malformed payload |
 | 401 | `unauthenticated` | Missing/expired/revoked token |
@@ -55,7 +58,7 @@ Single resources return the object in `data`. Collections return `data: []` + `m
 | 500 | `server-error` | `detail` = generic; only `correlation_id` is safe to show |
 
 ### Feature & plan gates
-Endpoints from a module not enabled for the school's plan return `403 type=feature-not-enabled` with `detail` naming the required tier (ADR-014). Limits (students/staff/branches) return `403 type=plan-limit-exceeded` with `detail` naming the limit.
+Endpoints from a module not enabled for the school's plan return `403 feature-not-enabled` (ADR-014). Limits return `403 plan-limit-exceeded`. Branches are counted today; students and staff join in Phases 2 and 3. After a subscription expires, reads work and writes are refused.
 
 ---
 
@@ -63,18 +66,17 @@ Endpoints from a module not enabled for the school's plan return `403 type=featu
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| POST | `/auth/login` | `{email, password, mfa_code?}` | 401 on bad credentials (identical for unknown email); backoff per SEC-A-2 |
-| POST | `/auth/logout` | — | revokes current token |
-| POST | `/auth/logout-all` | — | revokes all tokens (also on password change) |
-| POST | `/auth/password/forgot` | `{email}` | always `202` (no enumeration) |
-| POST | `/auth/password/reset` | `{token, password}` | single-use |
-| POST | `/auth/mfa/setup` | — | returns otpauth URI + QR; platform admin must complete |
-| POST | `/auth/mfa/enable` | `{code}` | |
-| GET | `/auth/me` | — | user, memberships `[{school_id, school_name, roles, permissions}]`, active tenant, plan flags |
-| POST | `/auth/switch-tenant` | `{school_id}` | validates active membership (ADR-002) |
-| GET/POST/DELETE | `/auth/tokens` | `{name}` | token management (device list) |
-
-**First login (invited user):** `POST /auth/accept-invite {token, password}` → sets password, activates membership.
+| POST | `/auth/login` | `{email, password, mfa_code?, recovery_code?, device_name?}` | the same 401 for an unknown email and a wrong password; `mfa-required` asks for a code |
+| POST | `/auth/logout`, `/auth/logout-all` | — | ends this session / every session |
+| GET | `/auth/me` | — | person, schools they belong to, active school with permissions and plan |
+| POST | `/auth/switch-tenant` | `{school_id}` | needs an active membership (ADR-002) |
+| PATCH | `/auth/profile` | `{name?, phone?, locale?}` | |
+| POST | `/auth/password/forgot` | `{email}` | always `202` |
+| POST | `/auth/password/reset` | `{email, token, password}` | single use; ends every session |
+| POST | `/auth/password/change` | `{current_password, password}` | ends the other sessions |
+| POST | `/auth/invitations/preview`, `/auth/accept-invite` | `{token, …}` | join a school; links last 7 days and work once |
+| POST | `/auth/mfa/setup`, `/enable`, `/disable`, `/recovery-codes` | password or code | platform administrators must enrol before anything else opens |
+| GET, DELETE | `/auth/tokens`, `/auth/tokens/{session}` | — | signed-in devices |
 
 ---
 
@@ -84,30 +86,52 @@ Legend: `看查看` = read · `✏` = create · `✎` = update · `🗑` = delet
 
 ### 3.1 Tenancy & platform admin — MVP
 ```
-GET    /platform/dashboard                          [platform.dashboard]      (FR-ADM-1)
-GET    /platform/schools?filter[status]             [platform.schools.view]
-POST   /platform/schools                            [platform.schools.create]  → creates tenant + owner invite
-POST   /platform/schools/{id}/suspend               [platform.schools.suspend] {reason}  (W11)
+GET    /platform/dashboard                          [platform.dashboard]
+GET    /platform/schools                            [platform.schools.view]       ?search, status, sort, page
+POST   /platform/schools                            [platform.schools.create]     school + trial + default roles + owner invitation (W1)
+GET    /platform/schools/{id}                       [platform.schools.view]
+POST   /platform/schools/{id}/suspend               [platform.schools.suspend]    {reason}; ends every session in that school (W11)
 POST   /platform/schools/{id}/resume                [platform.schools.resume]
+POST   /platform/schools/{id}/owner-invitation/resend [platform.schools.create]
+PUT    /platform/schools/{id}/subscription          [platform.subscriptions.update]
+GET    /platform/subscriptions                      [platform.subscriptions.view]
 GET    /platform/plans                              [platform.plans.view]
 PUT    /platform/plans/{id}                         [platform.plans.update]
-GET    /platform/subscriptions                      [platform.subscriptions.view]
-POST   /platform/support-access-grants              [platform.support.grant]  {school_id, justification, ttl_minutes}
+GET/POST /platform/support-access-grants            [platform.support.grant]
+POST   /platform/support-access-grants/{id}/activate · DELETE …/{id}   [platform.support.grant]
+GET    /platform/tickets · PATCH /platform/tickets/{id}   [platform.tickets.view / .update]
 GET    /platform/audit-logs                         [platform.audit.view]
-GET    /platform/health                             (public, minimal)
+GET    /platform/health                             [platform.health.view]   service detail
+GET    /health                                      (public)                 up or down only
 ```
 
-### 3.2 School settings & academics — MVP
+### 3.2 School setup and access — running since Phase 1
 ```
+GET    /dashboard                                   counts limited to what the person may see
 GET/PUT  /school/profile                            [school.view / school.update]          (FR-SCH-1)
+PUT    /school/branding · POST /school/logo         [school.branding.update]               (FR-TEN-2)
+GET    /school/logo                                 any member
 GET/PUT  /school/settings                           [school.settings.view / .update]       (FR-TEN-4)
-GET/POST /sessions                                  [academics.session.view / .manage]     (FR-ACA-1)
-POST     /sessions/{id}/close                       [academics.session.manage]
-GET/POST /classes, /sections, /subjects             [academics.manage]
-POST     /sections/{id}/assign-class-teacher        [academics.manage]
-GET/POST /teacher-assignments                       [academics.manage]
-POST     /promotions/preview  ·  /promotions/commit [academics.promote]                    (W2, FR-ACA-4)
-GET/POST /holidays                                  [academics.manage]
+GET    /school/setup · POST /school/setup/complete  [school.update]                        (W1)
+GET/POST /branches · PATCH /branches/{id}           [branch.view / .create / .update]      (FR-TEN-3)
+GET    /members · PUT /members/{id}/roles, /status  [member.view / member.manage]
+GET/POST /invitations · POST /{id}/resend · DELETE /{id}   [member.view / member.manage]
+GET    /roles, /permissions · POST/PATCH/DELETE /roles     [role.view / role.manage]
+GET    /roles/assignable                            [member.manage]   only roles this person may give
+GET    /subscription                                [subscription.view]
+GET/POST /support-tickets                           [support_ticket.view / .create]
+GET    /audit-logs                                  [audit.view]
+```
+
+### 3.2b Academic setup — Phase 2 (planned)
+```
+GET/POST /sessions                                  [academic_session.manage]              (FR-ACA-1)
+POST     /sessions/{id}/close                       [academic_session.manage]
+GET/POST /classes, /sections, /subjects             [class.manage / section.manage / subject.manage]
+POST     /sections/{id}/assign-class-teacher        [class_teacher.assign]
+GET/POST /teacher-assignments                       [subject_teacher.assign]
+POST     /promotions/preview  ·  /promotions/commit [promotion.run]                        (W2, FR-ACA-4)
+GET/POST /holidays                                  [holiday_calendar.manage]
 ```
 
 ### 3.3 Admissions & students — MVP
@@ -212,7 +236,7 @@ POST     /portal/data-request                       {type: access|correction|era
 GET    /jobs/{id}                    [owner]  async job status (exports, imports, payroll preview)
 GET    /exports/{id}/download        [*.export]  short-lived signed URL (PRV-8)
 GET    /audit-logs?entity_type=&entity_id=   [audit.view]
-GET    /openapi.json, /docs          (spec + Swagger UI; token required in prod)
+GET    /docs/api                     (development only)
 ```
 
 ---
@@ -272,8 +296,10 @@ GET /api/v1/students/9876     (token belongs to school 1; student 9876 belongs t
 
 | Surface | Limit |
 |---|---|
-| Login / password / OTP | 5/min per IP, 5/15 min per account → `429` |
-| Writes | 120/min per token |
+| Failed sign-ins | 5 per minute per address and 5 per 15 minutes per account → `429` with `Retry-After` |
+| All sign-in, reset and invitation requests | 60 per minute per address (`AUTH_REQUESTS_PER_MINUTE`), since a whole school often shares one |
+| Password reset emails | 5 per minute per address, 3 per 15 minutes per email |
+| Reads / writes | 300 / 120 per minute per person |
 | Expensive reports/exports | 10/min per token; run as jobs above 10k rows |
 | Lists | default 50, max 100 per page; `ETag`/`Cache-Control: private, max-age=15` on reference-data GETs |
 | Targets | p95 < 500 ms for ≤100-row lists (NFR-2); payloads ≤ 50 KB for common lists (PRD §8) |
@@ -282,7 +308,7 @@ GET /api/v1/students/9876     (token belongs to school 1; student 9876 belongs t
 
 ## 7. Generation & drift control
 
-1. Attributes/annotations on controllers + FormRequest → l5-swagger generates `openapi.yaml`.
-2. CI: regenerate spec → `git diff --exit-code` on the committed spec (drift = failure) and validate with an OpenAPI linter.
-3. E2E contract check: a subset of Playwright tests asserts response shapes against the spec.
-4. Every endpoint documents: permission required, plan tier, idempotency behaviour, and its FR id — enforced by a custom lint rule in review.
+1. `php artisan openapi:export` reads routes, form requests and resources and writes `docs/openapi.json`. It needs a migrated database.
+2. CI regenerates the file and runs `git diff --exit-code`; any difference fails the build.
+3. Each operation carries `x-permission` and, for plan modules, `x-feature`, taken from the route's own middleware.
+4. In development the same document is browsable at `/docs/api`. It is closed in production.

@@ -1,6 +1,6 @@
 # Development Roadmap — School ERP & HRMS
 
-**Version:** 0.1 (Phase 0 draft) · Date: 2026-12-19 · Status: **draft for review — requires owner approval before Phase 1 begins**
+**Version:** 0.2 · Updated: 2026-12-23 · Status: Phase 0 approved 2026-12-20; **Phase 1 built, waiting for owner approval**
 Related: `PRODUCT_REQUIREMENTS.md` (module → phase mapping), `USER_STORIES.md` §10 (story → phase), `TESTING_STRATEGY.md` §5 (definition of done), `DECISIONS.md` ADR-014 (tiers ↔ modules), `PROGRESS.md` (live status).
 
 > **Duration estimates are relative (2-week sprints), not commitments.** Dates are intentionally not
@@ -13,8 +13,8 @@ Related: `PRODUCT_REQUIREMENTS.md` (module → phase mapping), `USER_STORIES.md`
 
 | Phase | Name | Delivers | Gate to exit |
 |---|---|---|---|
-| **0** | Research & planning | 21 planning documents, sourced research, ADRs | **Owner approval of this plan** ← *you are here* |
-| **1** | Foundation | skeleton, tenancy, auth/RBAC, audit, CI, feature gates | isolation suite green in CI; 40+ tests |
+| **0** | Research & planning | 21 planning documents, sourced research, ADRs | Owner approval of this plan ✅ 2026-12-20 |
+| **1** | Foundation | skeleton, tenancy, auth/RBAC, audit, CI, feature gates | isolation suite green in CI; 40+ tests ← *you are here: built, awaiting approval* |
 | **2** | Academics, students, admissions, attendance | session/classes/subjects, student master, admission pipeline, attendance | W1–W4 flows demoable end-to-end |
 | **3** | Fees, payments, payroll, leave | invoicing, Razorpay webhook money path, payroll runs, leave ledger | **MVP feature-complete → closed beta** |
 | **4** | HRMS depth, finance, UDISE exports | recruitment→exit, accounting basics, UDISE/CSV exports, reports v2 | accountants' UAT pass; export matches DCF layout |
@@ -28,7 +28,7 @@ MVP = Phases 1–3 (matches PRD MVP scope minus Phase 5/6 modules, which the PRD
 
 ---
 
-## 1. Phase 0 — Research & planning (in progress)
+## 1. Phase 0 — Research & planning (approved 2026-12-20)
 
 **Deliverables:** README, AGENTS, and the 19 `docs/*.md` files (see `PROGRESS.md`), plus `docs/research/*` evidence.
 **Work:** competitor research (9 vendors), regulatory research (DPDP, UDISE+, CBSE, payroll statutes), local market dataset analysis, package compatibility verification, 15 ADRs.
@@ -53,6 +53,9 @@ MVP = Phases 1–3 (matches PRD MVP scope minus Phase 5/6 modules, which the PRD
 **Exit criteria:** CI green with lint/type/tests/scan · isolation suite covers 100% of routes · security headers + deny-by-default verified (SEC-* tests) · a non-developer can log in, switch tenant, and see an empty dashboard · docs updated with anything discovered.
 
 **Explicitly out of scope:** any business module.
+
+**Result (2026-12-23):** all ten scope items are built. Not yet shown: CI running on GitHub (nothing is pushed) and
+the Docker images (no Docker access on the build machine). Details in `PROGRESS.md` §1.
 
 ---
 

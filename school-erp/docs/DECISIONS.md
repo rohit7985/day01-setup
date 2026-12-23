@@ -17,7 +17,7 @@ supersedes it.
 **Context:** Small team, early product, need fast iteration and simple operations for a
 subscription SaaS with limited technical resources on the customer side.
 **Decision:** Single Laravel application organised into business-domain modules
-(`app/Modules/<Domain>/`), with domain logic in Services/Actions, thin controllers, and
+(`app/Domain/<Domain>/`; path fixed 2026-12-23, earlier drafts said `app/Modules/`), with domain logic in Services/Actions, thin controllers, and
 event-driven background processing via Laravel Queues.
 **Consequences:** Simple deployment and debugging; module boundaries enforced by convention and
 architectural tests; may split out a service later (e.g., AI) only when justified.
@@ -60,7 +60,7 @@ cost versus a mid-project migration. Companion packages verified compatible with
 | spatie/laravel-permission | v8.6.5 | illuminate ^12.0\|^13.0, php ^8.3 |
 | maatwebsite/excel (Laravel Excel) | v4.0.8 | illuminate ^12.0 \|\| ^13.0, php ^8.3 |
 | dompdf/dompdf | v3.1.6 | php ^7.1\|^8.0 |
-| darkaonline/l5-swagger (OpenAPI) | v12.0.1 | laravel ^12.1\|\|^13.0 |
+| darkaonline/l5-swagger (OpenAPI) | v12.0.1 | laravel ^12.1\|\|^13.0 — **not used**, replaced by dedoc/scramble (ADR-005) |
 | razorpay/razorpay | v2.9.4 | php >=7.3 (framework-agnostic) |
 | pestphp/pest | v5.4.0 | **php ^8.4** (Pest 4.x needed if PHP 8.3 is used) |
 
@@ -81,13 +81,22 @@ server in development) and talking to `/api/v1`. Data fetching exclusively throu
 forms via React Hook Form + Zod (verify `@hookform/resolvers` version supports zod v4 at install
 time — if not, pin zod v3 for the resolver and note it here).
 **Consequences:** API-first design keeps door open for future mobile app; no SSR complexity.
+**Recorded at scaffold (2026-12-23):** TypeScript is pinned to the 6.0 line, not 7.1, until the lint
+tooling supports 7. `@hookform/resolvers` 7 works with zod 4. Components are written on Radix
+primitives with Tailwind tokens; the shadcn CLI is not used. Mukta is self-hosted for Latin and Devanagari.
 
 ## ADR-005: REST API versioned at `/api/v1`, Sanctum token auth
 
 **Status:** Accepted
-**Decision:** Stateless Sanctum personal access tokens for API clients (SPA may additionally use
-session+CSRF in Phase 1 — decide once at scaffold time and record here). All routes under
-`/api/v1`. OpenAPI spec generated via l5-swagger annotations; spec committed and diffed in CI.
+**Decision:** Sanctum personal access tokens everywhere, valid 12 hours. All routes under `/api/v1`.
+**Decided at scaffold (2026-12-23):**
+- API clients send `Authorization: Bearer`. The web app sends `X-Client: web` and gets the same token
+  in an HttpOnly, Secure, SameSite=Strict cookie (`erp_token`, path `/api`), so scripts can never read
+  it. The cookie is honoured on writes only together with that header, which another site cannot send.
+- The active school is stored **on the token**. Switching school is a server action; a `school_id` sent
+  by a client can only confirm it, and a mismatch is refused.
+- The OpenAPI file is generated from the code by `dedoc/scramble` (`php artisan openapi:export`), not
+  by l5-swagger annotations, so it cannot drift from the validation rules. It is committed and diffed in CI.
 **Consequences:** Versioned contract supports mobile apps and integrations later.
 
 ## ADR-006: RBAC via Spatie laravel-permission + tenant-scoped roles + policies
@@ -99,6 +108,10 @@ assignable to school-defined roles. Laravel Policies handle record-level checks
 (class-teacher scoping, parent-child scoping). Module feature flags come from the subscription.
 **Consequences:** Every permission check must consider (1) platform role, (2) school role,
 (3) record ownership/scope, (4) subscription feature gate.
+**Amended 2026-12-23:** permission checks query the database for this person in the active school and do
+**not** use Spatie's shared permission cache. A browser test showed that a request racing a commit could
+refill that day-long cache with old rows, which left the owner of a new school without access. The cost is
+one indexed query per check.
 
 ## ADR-007: Money as `DECIMAL(12,2)`; deterministic, auditable finance
 
@@ -118,6 +131,8 @@ webhook processing are queued. Scheduler runs daily jobs (leave accrual, fee rem
 subscription expiry, attendance percentage recomputation). Jobs carry `school_id` explicitly and
 re-derive tenant context inside the job.
 **Consequences:** Slow-network-friendly UX: heavy work is async with polling/status endpoints.
+**Recorded 2026-12-23:** the Redis client is `predis` (no PHP extension needed). Without Redis, local
+development uses the database queue and cache.
 
 ## ADR-009: Documents/files on S3-compatible storage, private by default
 
@@ -194,3 +209,5 @@ authorized, verified API exists at that time.
    docs/REGULATORY research; requires CA validation before payroll Phase 3.
 5. Pricing of competitor products — see docs/MARKET_RESEARCH.md; commercial pricing to be set
    after research is reviewed.
+6. **Resolved 2026-12-23 (PROGRESS Q9):** `users.email` is unique across the platform. One person has one
+   account and may belong to several schools through `school_memberships`.

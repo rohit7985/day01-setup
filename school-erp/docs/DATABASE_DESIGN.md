@@ -1,6 +1,6 @@
 # Database Design — School ERP & HRMS
 
-Version: 0.1 (Phase 0 draft) · Date: 2026-12-18 · DBMS: MySQL 8.4 LTS (InnoDB, utf8mb4)
+Version: 0.2 · Updated: 2026-12-23 · DBMS: MySQL 8.4 LTS (InnoDB, utf8mb4)
 Related: docs/DECISIONS.md (ADR-002 tenancy, ADR-007 money), docs/ER_DIAGRAM.md, docs/DATA_DICTIONARY.md
 
 ---
@@ -36,7 +36,7 @@ Related: docs/DECISIONS.md (ADR-002 tenancy, ADR-007 money), docs/ER_DIAGRAM.md,
 | Domain | Core tables |
 |---|---|
 | Tenancy | `schools`, `school_branches`, `school_settings`, `subscription_plans`, `plan_modules`, `subscriptions`, `subscription_events` |
-| Identity/RBAC | `users`, `school_memberships`, spatie `roles` (+`school_id`), `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `password_resets`, `personal_access_tokens` |
+| Identity/RBAC | `users`, `school_memberships`, `user_invitations`, spatie `roles` (+`school_id`), `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `password_resets`, `personal_access_tokens` |
 | Academics | `academic_sessions`, `classes`, `sections`, `streams`, `subjects`, `class_subjects`, `teacher_assignments`, `number_sequences` |
 | Students | `students`, `guardians`, `student_guardians`, `student_enrollments`, `student_documents` |
 | Admissions | `admission_enquiries`, `admission_applications`, `admission_document_requirements`, `admission_events` |
@@ -55,7 +55,7 @@ Related: docs/DECISIONS.md (ADR-002 tenancy, ADR-007 money), docs/ER_DIAGRAM.md,
 | Inventory | `suppliers`, `inventory_items`, `stock_ledgers`, `purchase_requests`, `purchase_orders`, `asset_allocations`, `maintenance_records` |
 | Finance | `income_categories`, `expense_categories`, `bank_accounts`, `cashbook_entries`, `bankbook_entries`, `vendor_payments`, `budgets` |
 | Front office | `visitors`, `gate_passes`, `appointments`, `complaints`, `correspondence` |
-| Platform | `audit_logs`, `support_tickets`, `export_jobs`, `system_health_checks` |
+| Platform | `audit_logs`, `support_tickets`, `support_access_grants`, `export_jobs`, `system_health_checks` |
 
 ~110 tables total; full column-level detail in docs/DATA_DICTIONARY.md.
 
@@ -113,7 +113,10 @@ users ──< school_memberships >── schools ──< school_branches
 | payslips | `(school_id, payslip_number)` |
 | academic_sessions | `(school_id, name)` |
 | classes | `(school_id, academic_session_id, name)` |
-| users | `(school_id, email)` (platform users: application-level email uniqueness — MySQL unique indexes permit multiple NULLs) |
+| users | `email` (one account across schools) |
+| school_memberships | `(school_id, user_id)` |
+| subscriptions | `school_id` (one current subscription; history in `subscription_events`) |
+| user_invitations | `token_hash` |
 | roles | `(school_id, name)` |
 
 `number_sequences(school_id, scope, period_key, last_value)` provides race-safe numbering
