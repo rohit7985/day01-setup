@@ -8,7 +8,9 @@ COPY backend/ ./
 RUN composer dump-autoload --no-dev --optimize --no-scripts
 
 FROM php:8.4-fpm-alpine AS app
-RUN apk add --no-cache icu-libs libpng libjpeg-turbo libwebp libzip fcgi \
+# Security fixes published after the base image was built.
+RUN apk upgrade --no-cache \
+ && apk add --no-cache icu-libs libpng libjpeg-turbo libwebp libzip fcgi \
  && apk add --no-cache --virtual .build $PHPIZE_DEPS icu-dev libpng-dev libjpeg-turbo-dev libwebp-dev libzip-dev \
  && docker-php-ext-configure gd --with-jpeg --with-webp \
  && docker-php-ext-install -j"$(nproc)" bcmath gd intl opcache pcntl pdo_mysql zip \

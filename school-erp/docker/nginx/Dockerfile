@@ -5,9 +5,14 @@ WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
-RUN npm run build
+# Types are checked in CI; the tests they cover need files that are not in this image.
+RUN npx vite build
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine
+# Security fixes published after the base image was built.
+USER root
+RUN apk upgrade --no-cache
+USER 101
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY docker/nginx/security-headers.conf docker/nginx/api-upstream.conf /etc/nginx/
 COPY --from=web /app/dist /usr/share/nginx/html
