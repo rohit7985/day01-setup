@@ -119,6 +119,8 @@ jobs:
           cp .env.example .env
           for key in DB_PASSWORD DB_MIGRATE_PASSWORD MYSQL_ROOT_PASSWORD REDIS_PASSWORD; do sed -i "s/^$key=$/$key=$(openssl rand -hex 16)/" .env; done
           sed -i "s|^APP_KEY=$|APP_KEY=base64:$(openssl rand -base64 32)|" .env
+          # The job-wide database settings above would win over .env and make the app user root.
+          unset DB_HOST DB_USERNAME DB_PASSWORD
           export APP_IMAGE=school-erp-app:ci WEB_IMAGE=school-erp-web:ci
           docker compose --profile dev up -d --wait nginx app horizon mysql redis mailpit || { docker compose logs; exit 1; }
           docker compose exec -T app php artisan db:seed --force
