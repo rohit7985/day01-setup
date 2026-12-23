@@ -64,6 +64,7 @@ images are built and started by CI. Details in `PROGRESS.md` §1.
 **Scope:** academic sessions/classes/sections/subjects/streams/teacher assignments/holidays (FR-ACA-*, W1–W2) · student master + guardians + enrollments + promotion with preserved history (FR-STU-*, W2) · admission enquiry→application→approval→enrolment pipeline with document upload and Excel import (FR-ADM2-*, W3) · student attendance with cut-off lock and corrections + reports (FR-ATT-1/2/3, W4) · basic reports & dashboards (FR-RPT-1/2) · school profile/settings (FR-SCH-*).
 
 **Dependencies:** Phase 1 (tenancy, RBAC, audit, CI).
+**Built 2026-12-23, waiting for approval.** Moved out: the fee step of admission (Phase 3), period-wise attendance (Phase 5), absence messages and parent or student accounts (Phase 6). Details: ADR-017.
 **Exit criteria:** W1–W4 demoable end-to-end with tests at §2 layers · promotion history proven immutable in tests · attendance cut-off/correction audit verified · Excel import round-trip tested · no S1/S2 open.
 
 ---

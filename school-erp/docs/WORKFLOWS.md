@@ -33,10 +33,10 @@ Related: `PRODUCT_REQUIREMENTS.md` (FR IDs), `DATABASE_DESIGN.md` §8 (state mac
 
 1. Admin creates `academic_sessions` (name, start/end) `[BR]` years may not overlap; only one may be `current`. Starting a year closes the running one, which cannot be reopened (ADR-016).
 2. Admin creates classes/sections **for the new session** (they are session-scoped), or copies them from another year. Teachers are assigned again.
-3. **Promotion run:** select source session + class → system proposes promotion based on rules (pass criteria/next class) → admin reviews a diff table (stay/promote/hold-back) → confirms.
+3. **Promotion run:** pick a class of the running year → the system proposes the same section one class up, and passing out for the last class → a person reviews every student (moves up, repeats, passes out, decide later) → confirms. Pass criteria join the proposal once examinations exist (Phase 5).
 4. Each promoted student gets a **new** `student_enrollments` row in the new session; the old row is never updated (history preserved, `DATABASE_DESIGN.md` §9) `[AUDIT]`.
-5. Roll numbers assigned (or imported) with uniqueness `(section_id, roll_no)`; conflicts reported, not overwritten.
-**Edge cases:** student retained → `status` unchanged, enrollment in same class; transferred out → `status = transferred` + TC workflow (W9); session closed → all writes to its classes, sections and teachers are refused `[409]`.
+5. Roll numbers are given afterwards, one by one or in name order for a section, with uniqueness `(section_id, roll_no)`.
+**Edge cases:** student retained → a new enrolment in the same class of the next year, `entry_type = retained`; transferred out → `status = transferred` + TC workflow (W9); session closed → all writes to its classes, sections and teachers are refused `[409]`.
 **States:** session `draft → current → closed`.
 
 ---
@@ -46,27 +46,28 @@ Related: `PRODUCT_REQUIREMENTS.md` (FR IDs), `DATABASE_DESIGN.md` §8 (state mac
 **Actors:** Front office/Admissions, Admin/Principal (approve), Parent (submit), System.
 **Trigger:** Walk-in, call, or website/parent-portal form.
 
-1. `admission_enquiries` created (source, child name, class sought, contact) `[BR]` draft can be soft-deleted within 30 days.
+1. `admission_enquiries` created (source, child name, class sought, contact) with the year, class and an optional follow-up date. `[BR]` An enquiry that leads nowhere is closed with its history, not deleted (ADR-017).
 2. Enquiry → `admission_applications` (state `draft`); documents uploaded (allowlist, I-5).
 3. Submit → `submitted` → staff verification (documents, DOB proof) → `verified` → assessment/interview (if configured) → `assessed`.
 4. Decision: `approved` / `rejected` (reason mandatory for rejection) `[AUDIT]`.
-5. Approved → `fee_pending`: fee structure assigned, invoice generated (W7) → parent pays (W7) → `enrolled`.
+5. Approved → a section is chosen → `enrolled`. The fee step (`fee_pending`: invoice, payment, W7) joins here in Phase 3.
 6. Enrolment creates `students` + `student_enrollments` for the current session, allocates admission number from `number_sequences` (race-safe, `SELECT … FOR UPDATE`) `[AUDIT]`.
-**Edge cases:** duplicate detection by name+DOB+parent phone (warning, not auto-merge); cancelled after payment → refund path (W7.6); re-application reuses the enquiry with a new application row.
-**States:** `draft → submitted → verified → assessed → approved|rejected → fee_pending → enrolled`.
+7. **Without an application:** the office adds a student directly, or imports an Excel file: download the template → upload → every row is checked and faults are listed by row → confirm → the rows without faults are admitted together in the background, or none of them; faulty rows are left out and stay listed `[AUDIT]`.
+**Edge cases:** duplicate detection by name and date of birth or parent phone (warning, not auto-merge); all mandatory papers must be checked before `verified`; the class cannot change after that; cancelled after payment → refund path (W7.6).
+**States:** `draft → submitted → verified → (assessed) → approved|rejected → enrolled`; `withdrawn` at any point before enrolment.
 
 ---
 
 ## W4 — Student attendance (daily)
 
 **Actors:** Class teacher (mark), Admin (approve correction), System.
-**Trigger:** Period/date; bulk marking window.
+**Trigger:** each school day. Period-wise marking comes with the timetable (Phase 5).
 
-1. Teacher opens section × date → marks present/absent/late/half-day (single or bulk) `[BR]` attendance for a **future** date is rejected.
-2. Save → `student_attendances` rows upserted for (enrollment, date, period-or-day); `[AUDIT]` on changes after cut-off.
-3. Cut-off (default 23:59 Asia/Kolkata of the next day, configurable) → day locked; later changes create `attendance_corrections` (reason + approver) `[AUDIT]` — original row retained.
-4. Absences trigger guardian notification (W10) subject to the school's notification settings.
-**Edge cases:** holiday/non-working day → no rows, UI blocks; student absent across dates → bulk backfill; correction rejected → original stands; offline capture (Phase 7) syncs with client-generated timestamps validated against server time window.
+1. Class teacher or office opens section × date → marks present/absent/late/half-day/on leave, one by one or the rest at once `[BR]` attendance for a **future** date is rejected.
+2. Save → `student_attendances` rows upserted for (enrolment, date) `[AUDIT]`; a changed mark records the old and new value.
+3. Cut-off (default 23:59 Asia/Kolkata of the next day, 0 to 14 days by setting) → day locked; later changes are requests in `attendance_corrections` with a reason. Someone other than the person who asked approves or rejects; the request keeps the old and the new mark `[AUDIT]`.
+4. Absences trigger guardian notification (W10) subject to the school's notification settings — Phase 6.
+**Edge cases:** holiday/non-working day → no rows, server and UI refuse; closed year → no corrections; correction rejected → original stands; offline capture (Phase 7) syncs with client-generated timestamps validated against server time window.
 **States:** day `open → locked` (per section/date).
 
 ---
@@ -147,6 +148,7 @@ Related: `PRODUCT_REQUIREMENTS.md` (FR IDs), `DATABASE_DESIGN.md` §8 (state mac
 2. `[BR]` TC cannot be issued while dues remain unless an authorized approver records an explicit write-off (audited).
 3. Generate TC document (numbered, `document_templates`) → student `status = transferred|withdrawn`, enrollment closed, parent portal read-only.
 4. Fee refunds (advance payments) follow W7.7; records retained (never deleted) per `PRIVACY_REQUIREMENTS.md` §5.
+**Built in Phase 2:** a student can be recorded as transferred, withdrawn or inactive with a date and reason, and can return; this fills the withdrawal register. The dues check (Phase 3) and the certificate (Phase 6) are not built.
 **States:** student `active → transferred|withdrawn` (terminal except admin reopen with audit).
 
 ---

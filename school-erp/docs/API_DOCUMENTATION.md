@@ -58,7 +58,7 @@ Single resources return the object in `data`. Collections return `data: []` + `m
 | 500 | `server-error` | `detail` = generic; only `correlation_id` is safe to show |
 
 ### Feature & plan gates
-Endpoints from a module not enabled for the school's plan return `403 feature-not-enabled` (ADR-014). Limits return `403 plan-limit-exceeded`. Branches are counted today; students and staff join in Phases 2 and 3. After a subscription expires, reads work and writes are refused.
+Endpoints from a module not enabled for the school's plan return `403 feature-not-enabled` (ADR-014). Limits return `403 plan-limit-exceeded`. Branches and students are counted today; staff join in Phase 3. After a subscription expires, reads work and writes are refused.
 
 ---
 
@@ -136,38 +136,62 @@ POST     /sections/{id}/teachers · DELETE /teacher-assignments/{id}   [subject_
 GET      /teachers                                  people who may be assigned
 GET/POST /subjects, /streams, /holidays · PATCH/DELETE /{id}   [subject.manage / stream.manage / holiday_calendar.manage]
 ```
-Planned for later in Phase 2: `POST /promotions/preview`, `/promotions/commit` `[promotion.run]` (W2, FR-ACA-4).
+```
+GET      /promotions?class_id=&to_session_id=      [promotion.run]   who is waiting, with a proposal for each (W2, FR-ACA-4)
+POST     /promotions                                [promotion.run]   writes the next year's enrolments, all or none
+POST     /sections/{id}/roll-numbers                [roll_number.assign]
+```
+Exact parameters and bodies are in `openapi.json`.
 
-### 3.3 Admissions & students — MVP
+### 3.3 Admissions & students — running since Phase 2
+Teachers receive only the students of their own sections (R-CT). Another school's id is always `404`.
 ```
-GET/POST /admissions/enquiries                      [admissions.enquiry.view / .create]    (W3)
-PATCH    /admissions/enquiries/{id}                 [admissions.enquiry.update]
-GET/POST /admissions/applications                   [admissions.application.view / .create]
-POST     /admissions/applications/{id}/transition   {to, reason?}  [admissions.application.transition]
-POST     /admissions/applications/{id}/documents    [admissions.application.update] (multipart)
-POST     /admissions/import                         [admissions.import]  → job → /jobs/{id} (US-OA-3)
-GET/POST /students                                  [students.view / students.create]      (FR-STU-1)
-GET      /students/{id}                             [students.view]  (profile + links)
-PATCH    /students/{id}                             [students.update]
-POST     /students/{id}/transfer-credentials        [students.tc]     → documents/{id}     (W9, US-OA-4)
-GET      /students/{id}/history                     [students.view]  (attendance/fees/exam summary)
-GET/POST /guardians, /students/{id}/guardians       [students.manage]
+GET/POST /enquiries · PATCH /{id}                   [enquiry.view / .create]                (W3)
+POST     /enquiries/{id}/application                [enquiry.convert]       opens an application from it
+GET/POST /applications                              [application.view / .create]
+GET/PATCH /applications/{id}                        [application.view / .update]   `next` lists the steps open now
+POST     /applications/{id}/submit, /withdraw       [application.update]
+POST     /applications/{id}/verify, /assess         [admission_document.verify]
+POST     /applications/{id}/approve, /reject        [application.approve / .reject]   a rejection needs a reason
+POST     /applications/{id}/enrol                   [admission.enroll]      creates the student (FR-ADM2-4)
+POST     /applications/{id}/documents · GET/DELETE …/{doc}   [application.update; reading: application.view]
+PATCH    /applications/{id}/documents/{doc}         [admission_document.verify]
+GET      /document-requirements                     [application.view]      changes: [school.settings.update]
+GET/POST /students · GET/PATCH /students/{id}       [student.view / .create / .update]      (FR-STU-1)
+GET      /students/export                           [student.export]        Excel
+GET      /students/import/template                  [admission.bulk_import]
+POST     /students/import · GET …/{id} · POST …/{id}/confirm   [admission.bulk_import]   check, then admit in the background
+PUT      /students/{id}/place                       [student.transfer]      another section or roll number
+POST     /students/{id}/leave, /return              [student.deactivate]    (W9, without the certificate)
+POST     /students/{id}/guardians · PATCH/DELETE …/{guardian}  [student.update]
+PUT      /students/{id}/guardians/{guardian}        [student.sibling_link]  link a known guardian
+PUT      /students/{id}/consents                    [student.update]
+GET/POST/DELETE /students/{id}/photo                [student.view; changes: student.update]
+GET/POST /students/{id}/documents · GET/PATCH/DELETE /student-documents/{id}   [student.document.upload]
+GET      /reports/strength                          [report.view_basic]     …/export needs [report.export]
+GET      /reports/register?filter[kind]=admitted|left   [admission_register.view]   …/export needs [report.export] as well
 ```
 
-### 3.4 Attendance & leave — MVP
+### 3.4 Attendance — running since Phase 2
 ```
-GET/POST /attendance?date=&section_id=              [attendance.mark]        (W4, US-TC-1)
-POST     /attendance/bulk                           {date, section_id, status, student_ids}
-POST     /attendance/corrections                    [attendance.request-correction]
-POST     /attendance/corrections/{id}/decision      {decision, reason} [attendance.approve-correction]
-GET      /attendance/report?from=&to=&section_id=   [attendance.report]      (+ .export)
-GET/POST /employee-attendance                       [attendance.employee.manage]           (FR-ATT-4)
-GET/POST /leave/types                               [leave.type.view / .manage]            (W5)
-POST     /leave/requests                            [leave.apply]            (self)
-GET      /leave/requests?filter[status]             [leave.view]
-POST     /leave/requests/{id}/decision              {decision, remarks} [leave.approve]
-POST     /leave/requests/{id}/cancel                [leave.cancel]
-GET      /leave/ledger?employee_id=                 [leave.view]
+GET      /attendance?section_id=&date=              [attendance.view]         one section on one day, with its state (W4)
+PUT      /attendance                                [attendance.mark]         class teacher or office; whole list or a part
+GET      /attendance/overview?date=                 [attendance.view]         every section the person may see
+GET      /attendance/month?section_id=&month=       [attendance.view]         …/export needs [attendance.export]
+GET/POST /attendance/corrections                    [attendance.view / .correct]
+PUT      /attendance/corrections/{id}               [attendance.correct.approve]   not by the person who asked
+GET      /students/{id}/attendance                  [attendance.view]
+```
+
+### 3.4b Employee attendance & leave — Phase 3
+```
+GET/POST /employee-attendance                       [employee_attendance.view / .mark]      (FR-ATT-4)
+GET/POST /leave/types                               [leave.type.manage]                     (W5)
+POST     /leave/requests                            [leave.request.self]
+GET      /leave/requests?filter[status]             [leave.view_all]
+POST     /leave/requests/{id}/decision              {decision, remarks} [leave.approve / .reject]
+POST     /leave/requests/{id}/cancel                [leave.request.self]
+GET      /leave/ledger?employee_id=                 [leave.view_all]
 ```
 
 ### 3.5 Payroll — MVP (ADR-007)

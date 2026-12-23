@@ -1,6 +1,6 @@
 # Progress — School ERP & HRMS
 
-**Last updated:** 2026-12-23 · **Current phase:** 2 (Academics, students, admissions, attendance) · **Status:** Phase 1 approved, Phase 2 started
+**Last updated:** 2026-12-23 · **Current phase:** 2 (Academics, students, admissions, attendance) · **Status:** Phase 2 built, waiting for approval
 Related: `DEVELOPMENT_ROADMAP.md` (plan), `DECISIONS.md` (ADRs + open questions), `docs/MARKET_RESEARCH.md`, `docs/research/*` (evidence).
 
 ---
@@ -10,11 +10,50 @@ Related: `DEVELOPMENT_ROADMAP.md` (plan), `DECISIONS.md` (ADRs + open questions)
 ```
 Phase 0  Research and planning   APPROVED 2026-12-20
 Phase 1  Foundation              APPROVED 2026-12-23
-Phase 2  Academics, students…    in progress
+Phase 2  Academics, students…    BUILT 2026-12-23, waiting for approval
 ```
 
 **Rule in force:** Phase 3 does not start until the owner approves Phase 2. The owner approved pushing
 `feat/school-erp-phase-1`; other pushes, deleting files and deploying still need approval.
+
+### Phase 2: exit criteria (`DEVELOPMENT_ROADMAP.md` §3)
+
+| Criterion | Evidence |
+|---|---|
+| W1–W4 work end to end | browser journeys `platform`, `academics`, `admissions`, `students`, `attendance` |
+| Promotion history cannot change | `PromotionAndReportsTest`: the old enrolment is unchanged after the run; a closed year refuses changes |
+| Cut-off and correction audit | `AttendanceTest` and the attendance journey: a locked day refuses marks, a second person decides, both are logged |
+| Excel import round trip | student import tests; 1000 rows checked in 1.1 s and admitted in 23.9 s |
+| No S1 or S2 bug open | none known |
+
+### Phase 2: what was run (2026-12-23, local machine)
+
+| Check | Result |
+|---|---|
+| Backend tests (Pest, real MySQL) | 180 passed, 2353 assertions; 2 skipped because they need Redis |
+| Browser journeys (Playwright, real API and database) | 23 of 23 passed on the final code, in two runs: 19 in the full run, and the other 4 in a second run. Their sign-ins had timed out while the development machine was out of memory |
+| Web app unit tests (Vitest) | 34 passed |
+| Pint, PHPStan level 6, TypeScript, ESLint | clean |
+| Phase 2 migrations | applied, rolled back and applied again |
+| OpenAPI export | 121 paths, 161 operations, committed |
+| Secret scan (Gitleaks) of the new commits | no secrets found |
+
+### Phase 2: what was not run
+
+| Gap | How to close it |
+|---|---|
+| GitHub checks on this branch (coverage, images, Redis tests) | they start when the owner approves pushing `feat/school-erp-phase-2` |
+| Load test, penetration test, production deployment | Phase 8 |
+| Hindi wording and the consent notice not reviewed by a native speaker or a lawyer (Q3) | before real families use it |
+
+### Phase 2: known limits
+
+- Uploaded files are checked by content but not scanned for viruses.
+- Excel exports are built while the person waits; very large schools may need them in the background later.
+- The month report becomes a PDF through the browser's print window.
+- A family gets no message about an absence, and parents cannot sign in to see their child, until Phase 6.
+- Leaving is recorded, but there is no transfer certificate (Phase 6) or dues check (Phase 3).
+- The demo schools have students but no sample applications or attendance.
 
 ### Phase 1: what was run (2026-12-23, local machine: PHP 8.5, Node 22, MySQL 8.4)
 
@@ -42,7 +81,7 @@ Phase 2  Academics, students…    in progress
 ### Phase 1: known limits
 
 - Plan prices are empty until the owner sets them (Q1); subscriptions work without them.
-- Student and staff limits are stored but not counted until those records exist (Phases 2 and 3).
+- The staff limit is stored but not counted until staff records exist (Phase 3). Students are counted since Phase 2.
 - `export_jobs`, `number_sequences` and `system_health_checks` were moved to the phases that need them.
 - Files are kept on a private volume; S3 needs one extra package (`DEPLOYMENT_GUIDE.md` §2).
 - Names of default roles are shown in English in both languages.
@@ -135,9 +174,10 @@ Phase 2  Academics, students…    in progress
 ## 6. Next actions — Phase 2 (`DEVELOPMENT_ROADMAP.md` §3)
 
 1. ~~Academic setup: sessions, classes, sections, subjects, streams, holidays, teacher assignments (FR-ACA-*, W2)~~ — built 2026-12-23.
-2. Students, guardians and enrolments (FR-STU-*).
-3. Admissions: enquiry to enrolment, documents, Excel import (FR-ADM2-*, W3).
-4. Attendance with cut-off and corrections (FR-ATT-1/2/3, W4), then promotion (W2.3) and basic reports.
+2. ~~Students, guardians and enrolments (FR-STU-*)~~ — built 2026-12-23.
+3. ~~Admissions: enquiry to enrolment, documents, Excel import (FR-ADM2-*, W3)~~ — built 2026-12-23.
+4. ~~Attendance with cut-off and corrections (FR-ATT-1/2/3, W4), promotion (W2.3) and basic reports~~ — built 2026-12-23.
+5. Owner reviews Phase 2. Phase 3 (fees, payments, payroll, leave) starts after approval.
 
 ---
 
@@ -166,3 +206,6 @@ Phase 2  Academics, students…    in progress
 | 2026-12-23 | **Phase 1 approved by owner** → Phase 2 opened; branch `feat/school-erp-phase-1` pushed on request | Owner |
 | 2026-12-23 | Academic setup built: 8 tables, 29 routes, 5 screens in two languages (ADR-016) | Phase 2 |
 | 2026-12-23 | Fixed: the web app dropped the stale-tab school check from addresses that already had a filter; the server's own checks were not affected | Phase 2 |
+| 2026-12-23 | Student register, guardians, consent, files, Excel import, admissions, daily attendance, promotion and basic reports built: 14 tables, 16 screens in two languages (ADR-017) | Phase 2 |
+| 2026-12-23 | Changed: the receptionist role may read years and classes, because an enquiry names both | Phase 2 |
+| 2026-12-23 | Fixed before release: two buttons whose spoken name did not contain their visible text (voice control), and a report column that showed its template | Phase 2 |

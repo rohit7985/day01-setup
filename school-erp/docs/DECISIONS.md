@@ -209,6 +209,34 @@ authorized, verified API exists at that time.
 **Consequences:** Someone needs an account in the school before they can be assigned. Phase 3 links
 staff records to the same accounts. Correcting a closed year needs a new, audited path if schools ask.
 
+## ADR-017: Students, admissions and daily attendance
+
+**Status:** Accepted (Phase 2, 2026-12-23)
+**Decision:**
+- **Only the data in use.** No Aadhaar, caste category, disability, income or occupation columns exist. The
+  UDISE+ fields of `REGULATORY_RAW.md` §B arrive with the export that needs them (Phase 4), after the
+  privacy inventory is extended.
+- **Consent** is one row per student and purpose, with the notice version, who agreed and who recorded it.
+  Taking it back closes the row; it is never deleted. One open row per purpose is a database rule.
+- **The relation** (father, mother…) belongs to the link between student and guardian, because one person can
+  be the mother of one child and the guardian of another. Same name and phone means the same guardian.
+- **History.** A year is one enrolment row. Moving up adds a row that points at the old one; the old row is
+  not changed. A closed year refuses changes.
+- **Row access.** A person whose permission comes only from a teacher role sees the sections they teach in
+  the running year. Only the class teacher marks attendance. Roles such as librarian see
+  name, class, number and the main guardian's name and phone, not the full record.
+- **Admission** goes from approval straight to enrolment. The `fee_pending` step joins with fees in Phase 3.
+  Assessment is a school setting, off by default. Enquiries are closed, not deleted.
+- **Attendance** is one row per student and day. Whether a day is locked is worked out from the date and the
+  school's cut-off, so there is no lock to forget. After it, a change is a request that a different person
+  decides. Percentages follow two school settings (late, leave).
+- **Import** checks the whole file first and shows every fault with its row. After a person
+  confirms, a background job admits the rows without faults, all of them or none; faulty rows are left out. The file is deleted afterwards.
+- **Exports** are Excel files built during the request. The month report prints through the browser.
+**Consequences:** `export_jobs` waits until an export is too slow for a request. Period-wise attendance waits for
+the timetable (Phase 5); absence messages and parent or student accounts wait for Phase 6. School-defined
+admission form fields are not built. Uploaded files are checked by content but not scanned for viruses.
+
 ---
 
 ## Open questions / assumptions to validate (tracked in PROGRESS.md)

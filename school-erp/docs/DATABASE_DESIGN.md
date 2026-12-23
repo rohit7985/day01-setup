@@ -38,7 +38,7 @@ Related: docs/DECISIONS.md (ADR-002 tenancy, ADR-007 money), docs/ER_DIAGRAM.md,
 | Tenancy | `schools`, `school_branches`, `school_settings`, `subscription_plans`, `plan_modules`, `subscriptions`, `subscription_events` |
 | Identity/RBAC | `users`, `school_memberships`, `user_invitations`, spatie `roles` (+`school_id`), `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `password_resets`, `personal_access_tokens` |
 | Academics | `academic_sessions`, `classes`, `sections`, `streams`, `subjects`, `class_subjects`, `teacher_assignments`, `number_sequences` |
-| Students | `students`, `guardians`, `student_guardians`, `student_enrollments`, `student_documents` |
+| Students | `students`, `guardians`, `student_guardians`, `student_enrollments`, `consent_records`, `student_documents`, `student_imports` |
 | Admissions | `admission_enquiries`, `admission_applications`, `admission_document_requirements`, `admission_events` |
 | Employees/HR | `departments`, `designations`, `employees`, `employment_history`, `employee_documents`, `job_postings`, `candidates`, `interviews`, `performance_reviews`, `trainings`, `training_participants`, `exit_records` |
 | Attendance | `shifts`, `student_attendances`, `attendance_corrections`, `employee_attendances` |
@@ -88,7 +88,7 @@ users ──< school_memberships >── schools ──< school_branches
 - schools 1—N academic_sessions 1—N classes 1—N sections; sections N—1 class.
 - students 1—N student_enrollments N—1 sections (per session); one enrollment per
   (student, session) — enforced by `UNIQUE(student_id, academic_session_id)`.
-- students N—N guardians via student_guardians (with `is_primary`, `can_login`).
+- students N—N guardians via student_guardians (with `relation`, `is_primary`, `is_emergency_contact`).
 - classes N—N subjects via class_subjects (adds `is_compulsory`, `stream_id`);
   teacher_assignments link section and subject → user, without a subject for the class teacher (ADR-016).
 - employees 1—N employment_history (append-only), 1—N payroll_items via payroll_runs.
@@ -105,6 +105,11 @@ users ──< school_memberships >── schools ──< school_branches
 | schools | `code`, `slug` |
 | students | `(school_id, admission_number)` |
 | student_enrollments | `(student_id, academic_session_id)`, `(section_id, roll_no)` |
+| student_guardians | `(student_id, guardian_id)`, `(primary_for)` ← one main guardian |
+| consent_records | `(active_key)` ← one open consent per purpose |
+| admission_applications | `(school_id, application_no)` |
+| student_attendances | `(enrollment_id, date)` |
+| attendance_corrections | `(pending_key)` ← one open request per student and day |
 | employees | `(school_id, employee_number)` |
 | fee_invoices | `(school_id, invoice_number)` |
 | fee_receipts | `(school_id, receipt_number)` |
@@ -134,7 +139,7 @@ users ──< school_memberships >── schools ──< school_branches
 - FK columns are indexed (MySQL requires it for cascade checks; also used in joins).
 - JSON columns (`school_settings.value`, `payroll_items.computation`, form responses) are
   **not** used as primary query filters; hot filters get real columns.
-- Full-text: `students(school_id, first_name, last_name)` searched via indexed prefix + filter;
+- `students` search uses the `(school_id, first_name, last_name)` index and the admission number;
   avoid fulltext on PII-heavy tables unless needed.
 - Query monitoring: slow-query log in staging; Laravel query log in dev; N+1 prevented by eager
   loading + larastan/phpstan rules in CI.
@@ -152,7 +157,10 @@ users ──< school_memberships >── schools ──< school_branches
 
 | Entity | States |
 |---|---|
-| admission_application | draft → submitted → verified → assessed → approved/rejected → fee_pending → enrolled (terminal) |
+| admission_enquiry | open → converted / closed; closed → open |
+| admission_application | draft → submitted → verified → (assessed) → approved / rejected → enrolled; withdrawn before enrolment. `fee_pending` joins in Phase 3 |
+| attendance_correction | pending → approved / rejected |
+| student_import | previewed → running → done / failed; previewed → expired |
 | student.status | active, inactive, transferred, withdrawn, graduated |
 | leave_request | draft → pending → approved / rejected / cancelled |
 | payroll_run | draft → previewed → approved → paid → locked |

@@ -143,7 +143,9 @@ erDiagram
     }
 ```
 
-## 2. Academics, students & admissions
+## 2. Academics, students, admissions & student attendance
+
+Matches the Phase 2 migrations (`2026_12_24_000001` to `000003`).
 
 ```mermaid
 erDiagram
@@ -157,7 +159,16 @@ erDiagram
     academic_sessions ||--o{ student_enrollments : scopes
     students ||--o{ student_enrollments : has
     students ||--o{ student_documents : owns
-    students }o--o{ guardians : via_student_guardians
+    students ||--o{ student_guardians : linked
+    guardians ||--o{ student_guardians : linked
+    students ||--o{ consent_records : has
+    guardians ||--o{ consent_records : gives
+    academic_sessions ||--o{ student_imports : receives
+    admission_applications ||--o{ admission_events : records
+    admission_applications ||--o{ student_documents : carries
+    schools ||--o{ admission_document_requirements : asks_for
+    student_enrollments ||--o{ student_attendances : marked
+    student_enrollments ||--o{ attendance_corrections : corrected
     subjects |o--o{ teacher_assignments : covers
     streams |o--o{ sections : groups
     schools ||--o{ holidays : observes
@@ -230,78 +241,143 @@ erDiagram
         bigint school_id FK
         varchar admission_number U "per school"
         varchar first_name
-        varchar last_name
-        date date_of_birth
+        varchar middle_name "nullable"
+        varchar last_name "nullable"
+        date dob
         varchar gender
-        varchar photo_path
-        date admission_date
+        varchar blood_group "nullable"
+        varchar photo_path "nullable, private"
+        varchar mobile "nullable, own phone"
+        varchar city "with the other address columns"
         varchar status "active/inactive/transferred/withdrawn/graduated"
-        text address
-        varchar emergency_contact
-        varchar previous_school
+        date admitted_on
+        date left_on "nullable"
+        varchar leaving_reason "nullable"
     }
     student_enrollments {
         bigint id PK
-        bigint student_id FK
         bigint school_id FK
+        bigint student_id FK
         bigint academic_session_id FK
         bigint class_id FK
         bigint section_id FK
-        bigint stream_id FK "nullable 11-12"
-        int roll_no U "per section"
-        varchar promotion_status "promoted/retained/lateral"
-        datetime promoted_at
+        smallint roll_no U "per section, nullable"
+        varchar entry_type "new/promoted/retained"
+        date starts_on
+        date ends_on "nullable, left during the year"
+        bigint promoted_from_id FK "nullable"
     }
     guardians {
         bigint id PK
         bigint school_id FK
-        bigint user_id FK "login link, nullable"
         varchar name
-        varchar relation "father/mother/guardian"
-        varchar phone
-        varchar email
-        varchar occupation
+        varchar mobile
+        varchar email "nullable"
     }
     student_guardians {
         bigint id PK
+        bigint school_id FK
         bigint student_id FK
         bigint guardian_id FK
+        varchar relation "father/mother/guardian/other"
         bool is_primary
         bool is_emergency_contact
-        bool can_login "parent portal access"
+        bigint primary_for U "generated, one main guardian"
+    }
+    consent_records {
+        bigint id PK
+        bigint school_id FK
+        bigint student_id FK
+        bigint guardian_id FK
+        varchar purpose
+        varchar notice_version
+        datetime granted_at
+        datetime withdrawn_at "nullable, row kept"
+        varchar active_key U "generated while open"
     }
     student_documents {
         bigint id PK
-        bigint student_id FK
-        varchar doc_type "birth cert/TC/..."
+        bigint school_id FK
+        bigint student_id FK "nullable"
+        bigint application_id FK "nullable"
+        bigint requirement_id FK "nullable"
+        varchar title
         varchar file_path "schools/{id}/..."
-        bigint verified_by FK
-        datetime verified_at
+        bigint verified_by "nullable"
+        datetime verified_at "nullable"
+    }
+    student_imports {
+        bigint id PK
+        bigint school_id FK
+        bigint academic_session_id FK
+        varchar file_path "nullable, cleared after use"
+        varchar status "previewed/running/done/failed/expired"
+        int total_rows
+        int valid_rows
+        int created_rows
     }
     admission_enquiries {
         bigint id PK
         bigint school_id FK
-        varchar applicant_name
-        varchar phone
-        varchar interested_class
-        varchar source "online/footfall/referral"
-        varchar status "new/contacted/converted/lost"
-        text notes
+        bigint academic_session_id FK
+        tinyint class_level
+        varchar source "walk_in/phone/website/referral/other"
+        varchar child_name
+        varchar guardian_name
+        varchar mobile
+        date follow_up_on "nullable"
+        varchar status "open/converted/closed"
     }
     admission_applications {
         bigint id PK
         bigint school_id FK
         bigint enquiry_id FK "nullable"
         bigint academic_session_id FK
-        varchar application_number U
-        varchar applicant_name
-        date date_of_birth
-        varchar applied_class
+        varchar application_no U "per school"
+        tinyint class_level
+        varchar first_name "child, with dob, gender, address"
+        varchar guardian_name "with relation, mobile, email"
         varchar status "draft..enrolled"
+        varchar decision_reason
         bigint student_id FK "after enrolment"
-        json form_data "configurable fields"
-        bigint decided_by FK
-        text decision_reason
+    }
+    admission_document_requirements {
+        bigint id PK
+        bigint school_id FK
+        varchar name U "per school"
+        tinyint from_level
+        tinyint to_level
+        bool is_mandatory
+    }
+    admission_events {
+        bigint id PK
+        bigint school_id FK
+        bigint application_id FK
+        varchar from_status "nullable"
+        varchar to_status
+        varchar remarks
+    }
+    student_attendances {
+        bigint id PK
+        bigint school_id FK
+        bigint enrollment_id FK
+        bigint section_id FK "the section on that day"
+        date date U "per enrolment"
+        varchar status "present/absent/late/half_day/on_leave"
+        bigint marked_by
+    }
+    attendance_corrections {
+        bigint id PK
+        bigint school_id FK
+        bigint enrollment_id FK
+        date date
+        varchar from_status "nullable"
+        varchar to_status
+        varchar reason
+        varchar status "pending/approved/rejected"
+        bigint requested_by
+        bigint decided_by "another person"
+        varchar pending_key U "generated while pending"
     }
     number_sequences {
         bigint id PK
@@ -381,28 +457,6 @@ erDiagram
         time start_time
         time end_time
         decimal grace_minutes
-    }
-    student_attendances {
-        bigint id PK
-        bigint school_id FK
-        bigint student_enrollment_id FK
-        date attendance_date
-        bigint period_id FK "nullable period-wise"
-        varchar status "present/absent/late/halfday/onleave/holiday"
-        bigint marked_by FK "users"
-        datetime marked_at
-        varchar source "bulk/manual/period"
-    }
-    attendance_corrections {
-        bigint id PK
-        bigint school_id FK
-        varchar target_type "student/employee"
-        bigint target_id
-        date attendance_date
-        varchar requested_status
-        text reason
-        varchar status "pending/approved/rejected"
-        bigint decided_by FK
     }
     employee_attendances {
         bigint id PK

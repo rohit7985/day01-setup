@@ -1,6 +1,6 @@
 # Data Dictionary — School ERP & HRMS
 
-**Version:** 0.2 · Updated: 2026-12-23 (§1–3 match the migrations, later sections are design unless they name one) · DBMS: MySQL 8.4 (InnoDB, `utf8mb4`, `utf8mb4_0900_ai_ci`)
+**Version:** 0.2 · Updated: 2026-12-23 (§1–5 and the student tables of §7 match the migrations; the rest is design) · DBMS: MySQL 8.4 (InnoDB, `utf8mb4`, `utf8mb4_0900_ai_ci`)
 Related: `DATABASE_DESIGN.md` (conventions, state machines, unique keys), `ER_DIAGRAM.md` (Mermaid ERs — keep in sync), `SRS.md` §3.4, `PRIVACY_REQUIREMENTS.md` §2 (data classes).
 
 > **Status:** design-level dictionary produced in Phase 0 from the domain model. **Authoritative for
@@ -93,14 +93,14 @@ IX: `(school_id, created_at)`, `(school_id, entity_type, entity_id)`, `(actor_us
 ### `support_access_grants` *(R-SUP)*
 **`school_id`** · `granted_to_user_id FK` · `granted_by` · `permissions JSON` (read-only list) · `justification VARCHAR(500)` · `expires_at` (≤ 24 h) · `revoked_at NULL`. IX: `(granted_to_user_id, school_id, expires_at)`.
 
-### `export_jobs` *(not created yet — Phase 2)*
+### `export_jobs` *(not created — exports run inside the request, ADR-017)*
 **`school_id`** · `requested_by_user_id` · `type VARCHAR(64)` (`students_xlsx, udise_dcf, payroll_pdf, …`) · `filters JSON` · `status` (`queued, running, done, failed`) · `file_path`, `file_expires_at`, `row_count`, `error`. IX: `(school_id, status, created_at)`. Stamped with tenant + actor (PRV-8).
 
 ### `system_health_checks` *(not created — health is checked live; history if needed in Phase 8)*
 `check VARCHAR(64)` (`db, redis, storage, queue, scheduler`), `status`, `latency_ms`, `detail JSON`, `checked_at`. IX: `(check, checked_at)`.
 
-### `number_sequences` *(not created yet — Phase 2, with admission numbers)*
-Race-safe numbering (admission/invoice/receipt/TC/payslip no.): **`school_id`** · `scope VARCHAR(32)` · `period_key VARCHAR(16)` (e.g. `2026-27`, `2026-04`) · `last_value INT`. **U: `(school_id, scope, period_key)`.** Updated with `SELECT … FOR UPDATE` only.
+### `number_sequences`
+Race-safe numbering (admission and application numbers now; invoice, receipt, TC, payslip later): **`school_id`** · `scope VARCHAR(32)` · `period_key VARCHAR(16)` (e.g. `2026`) · `last_value INT`. **U: `(school_id, scope, period_key)`.** Updated with `SELECT … FOR UPDATE` only.
 
 ---
 
@@ -177,67 +177,67 @@ Matches migration `2026_12_24_000001` (ADR-016). All tables carry `created_at`, 
 
 ## 4. Students & guardians
 
+Matches migration `2026_12_24_000002` (ADR-017). There are no Aadhaar, category, disability or income columns;
+UDISE+ fields come with the export in Phase 4. All tables carry `created_at`, `updated_at`.
+
 ### `students`
-**`school_id`** NN · core profile (data class D1/D2).
+**`school_id`** NN · core profile (data class D1).
 | Column | Type | Notes |
 |---|---|---|
 | id, **school_id** | PK, FK | |
-| admission_number | VARCHAR(32) | **U: `(school_id, admission_number)`** |
-| first_name, middle_name, last_name | VARCHAR(100) | display name derived |
-| name_as_printed | VARCHAR(255) NULL | for certificates |
+| admission_number | VARCHAR(32) NN | **U: `(school_id, admission_number)`**; allocated from `number_sequences` or typed |
+| first_name, middle_name, last_name | VARCHAR(100) | only `first_name` is required |
 | dob | DATE NN | |
-| gender | VARCHAR(16) | `male, female, transgender, other` (UDISE 1/2/3) |
-| blood_group | VARCHAR(8) NULL | DCF 4.1.20 |
-| photo_path | VARCHAR(255) NULL | never used for recognition (PRV-1) |
-| mobile, alternate_mobile, email | VARCHAR NULL | student/parent contact (DCF 4.1.10–11) |
-| address_line1/2, city, state, pin_code | VARCHAR | DCF 4.1.9 |
-| mother_tongue | VARCHAR(64) NULL | DCF 4.1.12 |
-| social_category | VARCHAR(16) NULL | `general, sc, st, obc` (DCF 4.1.13) |
-| is_minority | TINYINT(1) NULL | DCF 4.1.14 |
-| is_bpl | TINYINT(1) NULL | DCF 4.1.15 |
-| is_ews | TINYINT(1) NULL | DCF 4.1.16 |
-| is_cwsn | TINYINT(1) NULL | DCF 4.1.17 |
-| cwsn_impairment | VARCHAR(32) NULL | DCF 4.1.17(a) codes |
-| is_indian_national | TINYINT(1) NULL | DCF 4.1.18 |
-| was_out_of_school | TINYINT(1) NULL | DCF 4.1.19 |
-| is_rte_12c | TINYINT(1) NULL | DCF 4.2.6(a) — RTE admission flag |
-| aadhaar_number | VARCHAR(12) NULL | **DISABLED BY DEFAULT**; excluded from exports/logs/audit when disabled (PRV-1) |
-| previous_school_name, previous_school_tc_no | VARCHAR NULL | |
+| gender | VARCHAR(16) NN | `male, female, transgender, other` |
+| blood_group | VARCHAR(8) NULL | |
+| photo_path | VARCHAR(255) NULL | private storage; needs the `photo` consent; never used for recognition (PRV-1) |
+| mobile, email | VARCHAR(20), VARCHAR(255) NULL | the student's own; parents are in `guardians` |
+| address_line1, address_line2, city, state, pin_code | VARCHAR NULL | |
+| previous_school_name | VARCHAR(255) NULL | |
 | status | VARCHAR(16) NN | `active, inactive, transferred, withdrawn, graduated` |
-| enrolled_on | DATE | |
-| deleted_at | DATETIME NULL | **not** used for erasure of active students (see `PRIVACY_REQUIREMENTS.md` §5) |
-IX: `ix(school_id, status)`, `ix(school_id, last_name, first_name)`; U: `(school_id, admission_number)`.
+| admitted_on | DATE NN | |
+| left_on, leaving_reason | DATE, VARCHAR(255) NULL | withdrawal register |
+| created_by | BIGINT NULL | |
+IX: `(school_id, status)`, `(school_id, first_name, last_name)`, `(school_id, dob)`. Never deleted by the app.
 
 ### `guardians`
-**`school_id`** · `first_name, last_name` · `relation` (`father, mother, guardian, other`) · `mobile` NN · `email NULL` · `occupation NULL` · `income_annual DECIMAL(12,2) NULL` · `is_school_staff TINYINT(1)` · `user_id FK NULL` (login). IX: `(school_id, mobile)`.
+**`school_id`** · `name` · `mobile VARCHAR(20)` NN · `email NULL`. IX: `(school_id, mobile)`. The same name and phone is the same guardian, which is how siblings are found (FR-STU-4).
 
 ### `student_guardians`
-**`school_id`** · `student_id FK` · `guardian_id FK` · `is_primary TINYINT(1)` · `can_login TINYINT(1)` · `is_emergency_contact TINYINT(1)` · `responsible_for_fees TINYINT(1)`. **U: `(student_id, guardian_id)`**. Siblings link through a shared guardian (FR-STU-4).
+**`school_id`** · `student_id FK` · `guardian_id FK` · `relation` (`father, mother, guardian, other`) · `is_primary`, `is_emergency_contact TINYINT(1)` · `primary_for` (generated: `student_id` while primary). **U: `(student_id, guardian_id)`, `(primary_for)`** — one main guardian per student. Sign-in for parents is added in Phase 6.
 
 ### `student_enrollments`
-**`school_id`** · `student_id FK` · `academic_session_id FK` · `class_id FK` · `section_id FK` · `roll_no VARCHAR(16) NULL` · `stream_id FK NULL` · `medium VARCHAR(32) NULL` (DCF 4.2.3) · `previous_year_status VARCHAR(32) NULL` (DCF 4.2.5) · `admission_date DATE` · `status` (`active, promoted, retained, transferred_out`) · `promoted_from_enrollment_id FK NULL`.
-**U: `(student_id, academic_session_id)`, `(section_id, roll_no)`.** Promotions create rows; history never rewritten (`DATABASE_DESIGN.md` §9).
+**`school_id`** · `student_id FK` · `academic_session_id FK` · `class_id FK` · `section_id FK` · `roll_no SMALLINT NULL` · `entry_type` (`new, promoted, retained`) · `starts_on DATE` · `ends_on DATE NULL` (left during the year) · `promoted_from_id FK NULL` · `created_by`.
+**U: `(student_id, academic_session_id)`, `(section_id, roll_no)`.** IX: `(school_id, academic_session_id, class_id)`. Promotion adds a row; the earlier year's row is not changed.
+
+### `consent_records`
+**`school_id`** · `student_id FK` · `guardian_id FK` (who agreed) · `purpose` (keys in `ConsentRecord`) · `notice_version` · `granted_at` · `withdrawn_at NULL` · `recorded_by`, `withdrawal_recorded_by` · `active_key` (generated while open). **U: `(active_key)`** — one open consent per student and purpose. Withdrawn rows are kept (PRV register).
 
 ### `student_documents`
-**`school_id`** · `student_id FK` · `type VARCHAR(32)` (`birth_certificate, tc, photo, aadhaar, other`) · `title`, `file_path`, `mime`, `size_bytes` · `uploaded_by_user_id` · `verified_at`, `verified_by NULL`. File rules per ADR-009 / SEC-I-5.
+**`school_id`** · `student_id FK NULL` · `application_id FK NULL` (papers move to the student on enrolment) · `requirement_id FK NULL` · `title VARCHAR(100)` · `file_path`, `mime`, `size_bytes` · `uploaded_by` · `verified_by`, `verified_at NULL`. IX: `(school_id, student_id)`. File rules per ADR-009 / SEC-I-5.
+
+### `student_imports`
+**`school_id`** · `academic_session_id FK` · `file_path NULL` (cleared with the file) · `status` (`previewed, running, done, failed, expired`) · `total_rows`, `valid_rows`, `created_rows` · `created_by`. IX: `(school_id, status, created_at)`. Holds counts only, never the rows.
 
 ---
 
 ## 5. Admissions
 
+Matches migration `2026_12_24_000002`.
+
 ### `admission_enquiries`
-**`school_id`** · `source VARCHAR(32)` (`walk_in, phone, website, referral, justdial, other`) · `child_name`, `dob NULL`, `class_sought` · `guardian_name`, `mobile`, `email NULL` · `notes` · `status` (`open, converted, closed_lost`) · `follow_up_on DATE NULL` · `deleted_at` (30-day undo, W3).
-IX: `(school_id, status, created_at)`, `(school_id, mobile)`.
+**`school_id`** · `academic_session_id FK` · `class_level TINYINT` · `source` (`walk_in, phone, website, referral, other`) · `child_name`, `dob NULL` · `guardian_name`, `mobile`, `email NULL` · `notes TEXT NULL` · `follow_up_on DATE NULL` · `status` (`open, converted, closed`) · `created_by`.
+IX: `(school_id, status, follow_up_on)`, `(school_id, mobile)`.
 
 ### `admission_applications`
-**`school_id`** · `enquiry_id FK NULL` · `application_no` (U `(school_id, application_no)`) · `child_name`, `dob`, `gender`, `class_sought`, `previous_school` · `guardian fields` · `status` (`draft, submitted, verified, assessed, approved, rejected, fee_pending, enrolled`) · `rejection_reason` · `assessed_by NULL`, `assessed_at NULL` · `decided_by NULL`, `decided_at NULL` · `enrollment_id FK NULL`.
-IX: `(school_id, status, created_at)`.
+**`school_id`** · `enquiry_id FK NULL` · `academic_session_id FK` · `application_no` · `class_level TINYINT` · child: `first_name, middle_name, last_name, dob, gender`, address fields, `previous_school_name` · guardian: `guardian_name, guardian_relation, mobile, email` · `status` (`draft, submitted, verified, assessed, approved, rejected, withdrawn, enrolled`) · `decision_reason`, `decided_by`, `decided_at NULL` · `student_id FK NULL` (after enrolment) · `created_by`.
+**U: `(school_id, application_no)`.** IX: `(school_id, status, created_at)`. `fee_pending` joins with fees (Phase 3).
 
 ### `admission_document_requirements`
-**`school_id`** · `class_level NULL` · `name`, `is_mandatory TINYINT(1)` · `sort_order`. Drives FR-ADM2-2 checklists.
+**`school_id`** · `name` · `from_level`, `to_level TINYINT` · `is_mandatory TINYINT(1)`. **U: `(school_id, name)`**. Drives the checklist (FR-ADM2-2).
 
 ### `admission_events` *(append-only)*
-**`school_id`** · `application_id FK` · `from_status`, `to_status` · `actor_user_id` · `remarks` · `created_at`. State-transition history (mirrors `audit_logs` at domain level).
+**`school_id`** · `application_id FK` · `from_status NULL`, `to_status` · `remarks` · `actor_user_id` · `created_at`. IX: `(school_id, application_id)`.
 
 ---
 
@@ -298,12 +298,12 @@ IX: `(school_id, status)`, `(school_id, department_id)`; U: `(school_id, employe
 **`school_id`** · `name`, `start_time`, `end_time`, `grace_minutes`, `work_hours DECIMAL(5,2)`, `is_flexible TINYINT(1)`.
 
 ### `student_attendances`
-**`school_id`** · `student_id FK` · `enrollment_id FK` · `section_id FK` · `date DATE` · `period_ordinal NULL` (period-wise mode) · `status` (`present, absent, late, half_day, on_leave, holiday, not_marked`) · `marked_by_user_id` · `marked_at` · `lock_state` (`open, locked`) · `notes NULL`.
-**U: `(student_id, date, COALESCE(period_ordinal,0))`** · IX: `(school_id, date, section_id, status)` (hot list, `DATABASE_DESIGN` §6).
-Locked rows are immutable; changes go to `attendance_corrections`.
+Matches migration `2026_12_24_000003`.
+**`school_id`** · `enrollment_id FK` · `section_id FK` (the section on that day) · `date DATE` · `status` (`present, absent, late, half_day, on_leave`) · `marked_by`.
+**U: `(enrollment_id, date)`** · IX: `(school_id, date, section_id, status)`. An unmarked student has no row. There is no lock column: a day is locked once the school's cut-off has passed, and then only an approved correction changes a row. Period-wise marking comes with the timetable (Phase 5).
 
 ### `attendance_corrections`
-**`school_id`** · `attendance_id FK` · `requested_by`, `reason`, `proposed_status`, `status` (`pending, approved, rejected`), `decided_by`, `decided_at`, `created_at`. **Append-only.**
+**`school_id`** · `enrollment_id FK` · `date DATE` · `from_status NULL` (never marked) · `to_status` · `reason` · `status` (`pending, approved, rejected`) · `requested_by` · `decided_by`, `decided_at`, `decision_note NULL` · `pending_key` (generated while pending). **U: `(pending_key)`** — one open request per student and day. IX: `(school_id, status, created_at)`. The person who asked cannot decide. Rows are kept.
 
 ### `employee_attendances`
 **`school_id`** · `employee_id` · `date` · `shift_id NULL` · `check_in`, `check_out DATETIME NULL` · `worked_hours DECIMAL(5,2)` · `late_minutes`, `early_leave_minutes` · `overtime_hours DECIMAL(5,2)` · `status` (`present, absent, half_day, on_leave, holiday, weekly_off, overtime`) · `is_regularized TINYINT(1)`, `regularization_reason NULL` · `source` (`manual, device, import`).

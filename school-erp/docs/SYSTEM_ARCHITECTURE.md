@@ -85,7 +85,7 @@ app/
 └── Providers/
 ```
 
-**Built so far:** `Tenancy`, `Identity`, `Platform`. Each later module is added in its phase.
+**Built so far:** `Tenancy`, `Identity`, `Platform`, `Academics`, `Students`, `Admissions`, `Attendance` (students only). Each later module is added in its phase.
 
 **Module rules (enforced by architecture tests):**
 1. Controllers contain **no** business logic and **no** queries beyond calling an Action/Query class.
@@ -161,7 +161,7 @@ Rules are **data**: seeded defaults (e.g. EPF 12%/8.33%/0.5%, ESI 3.25%/0.75% �
 Template (en+hi) → audience resolved **server-side** from scopes → channel adapters (in-app always; email/SMS/WhatsApp when configured) → per-recipient delivery rows → retries/backoff → per-tenant cost counters + caps. PII minimised in bodies; no PII in URLs.
 
 ### 5.6 Documents & files (ADR-009, DomPDF, Laravel Excel)
-Private bucket by default; signed URLs short-lived and policy-checked; uploads allowlisted (extension + MIME + magic bytes); templates are code-owned (no user Blade injection); generated PDFs/XLSX are jobs with tenant stamps; exports (`export_jobs`) are permission-gated and audited.
+Private bucket by default; signed URLs short-lived and policy-checked; uploads allowlisted (extension + MIME + magic bytes); templates are code-owned (no user Blade injection); generated PDFs/XLSX are jobs with tenant stamps; exports are permission-gated and audited. **Today** student, attendance and report exports are built inside the request; the student import runs as a job (ADR-017).
 
 ### 5.7 Audit & observability
 - `audit_logs` append-only (actor, school, IP, entity, before/after diff), indexed `(school_id, created_at, entity_type, entity_id)`; **no update/delete API** (arch test).
@@ -240,4 +240,4 @@ Scaling: stateless php-fpm behind nginx (add replicas), workers scaled per queue
 ---
 
 ## 10. Architecture decision record index
-See `DECISIONS.md`: ADR-001 monolith · 002 tenancy · 003 Laravel/PHP · 004 React SPA · 005 API/Sanctum · 006 RBAC · 007 money · 008 queues · 009 files · 010 i18n · 011 security · 012 testing · 013 deployment · 014 tiers · 015 no gov-API claims. **This document must be updated in the same PR as any ADR status change.**
+See `DECISIONS.md`: ADR-001 monolith · 002 tenancy · 003 Laravel/PHP · 004 React SPA · 005 API/Sanctum · 006 RBAC · 007 money · 008 queues · 009 files · 010 i18n · 011 security · 012 testing · 013 deployment · 014 tiers · 015 no gov-API claims · 016 academic structure · 017 students, admissions, attendance. **This document must be updated in the same PR as any ADR status change.**

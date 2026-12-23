@@ -148,6 +148,14 @@ No ISO 27001 / SOC 2 / PCI-DSS certification; no "bank-grade security" marketing
 **Status after Phase 1 (2026-12-23).** SEC-1, 2, 3, 4, 5, 8, 10 and 11 have passing automated tests in
 `backend/tests/Feature`. SEC-12: the log canary test passes; Gitleaks runs in CI over the full history.
 SEC-9: production settings are fixed in the Docker files. CI builds both images, starts the stack, signs in
-through Nginx and scans both images for known vulnerabilities; no production deployment exists yet. SEC-7:
-only the school logo can be uploaded today, and its content is checked. SEC-6 comes with payments in Phase 3.
+through Nginx and scans both images for known vulnerabilities; no production deployment exists yet. SEC-7: see Phase 2 below. SEC-6 comes with payments in Phase 3.
 A-7 dormant-account flags are not built.
+
+**Added in Phase 2 (2026-12-23), covered by automated tests.**
+- SEC-5: every new route with an id is in the isolation suite; another school's record is `404`.
+- R-CT: a teacher gets only their own sections, checked in the query, not in the web app.
+- SEC-7: photos, papers and Excel files are checked by content, size-limited, renamed, kept in private storage and
+  served only after a permission check. They are **not** scanned for viruses (I-5 stays open).
+- Audit rows for admissions, students, guardians, consent, documents, imports, exports, attendance changes,
+  corrections and promotion. Exports record who took what, not the content.
+- A correction is decided by someone other than the person who asked for it.

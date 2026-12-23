@@ -104,7 +104,7 @@ Legend for §5 matrix: **M** = manage (all actions), **V** = view/export only,
 
 ### 4.3 Admissions
 `enquiry.view` `enquiry.create` `enquiry.convert` `application.view` `application.create`
-`application.update` `application.approve` `application.reject` `document.verify`
+`application.update` `application.approve` `application.reject` `admission_document.verify`
 `admission.enroll` `admission.bulk_import` `admission_register.view`
 
 ### 4.4 Students
@@ -204,7 +204,7 @@ Platform only, never assignable to a school role: `platform.dashboard` `platform
 | Exam Controller | — | V | — | V | — | V | — | — | — | — | M | V | M | — | — | — | M | — | — | M |
 | Librarian | — | — | — | V | V | — | — | — | — | — | — | — | V | M | — | — | V | — | — | V |
 | Transport Manager | — | — | — | V | V | V | — | — | V⁷ | — | — | — | M | — | M | — | V | — | — | M |
-| Receptionist | — | — | M⁸ | V | — | — | — | — | — | — | — | — | V | — | — | — | — | — | — | V |
+| Receptionist | — | V⁹ | M⁸ | V | — | — | — | — | — | — | — | — | V | — | — | — | — | — | — | V |
 | Non-Teaching Emp. | — | — | — | — | — | S | S | S | — | — | — | — | V | — | — | — | — | — | — | S |
 | Student | — | S | — | S | — | S | — | — | — | — | S | S | V | S | — | — | — | — | — | S |
 | Parent/Guardian | — | S | — | S | — | S | S | — | S | — | S | S | V | — | — | — | — | — | — | S |
@@ -212,12 +212,12 @@ Platform only, never assignable to a school role: `platform.dashboard` `platform
 ¹ School onboarding/activation/suspension records only. ² Time-limited support grant (§6.5).
 ³ Platform aggregates only. ⁴ `payroll.payment_export` + totals, no structures (§6.4).
 ⁵ Admission fee recording only. ⁶ View own class leave requests, cannot approve.
-⁷ Transport fee structure view for reconciliation. ⁸ Enquiry stage only (Front Office ships Phase 7).
+⁷ Transport fee structure view for reconciliation. ⁸ Enquiry stage only (Front Office ships Phase 7). ⁹ Years and classes, because an enquiry names both.
 
 **Where this table and the code differ, the code is stricter** (`RoleCatalogue`, 2026-12-23): only the Owner
 holds audit permissions (§4.19), and only HR and the Owner hold payroll view permissions (§6.4).
-Permission lists: `PermissionCatalogue`. Record-level rules for students, classes and children (R-CT, R-PC,
-R-SELF, R-EXM) arrive with those modules in Phases 2–5; only R-SUP is live.
+Permission lists: `PermissionCatalogue`. R-SUP and R-CT are live; R-PC, R-SELF and R-EXM arrive with their
+modules in Phases 5 and 6.
 
 Feature gates overlay this matrix: e.g. a Starter-plan school gets 403 `feature-not-enabled`
 for `payroll.*` regardless of role (ADR-014).
@@ -228,8 +228,13 @@ for `payroll.*` regardless of role (ADR-014).
 A user holding `*.entry`/`attendance.mark` etc. with **S** scope may act only on rows where the
 student's class/section is in the user's active `TeacherAllocation` (class teacher → whole
 class; subject teacher → only their subject's marks/homework for that class). Deny if the
-allocation is for a different academic session. Implemented in the Policy via
-`TeacherAllocation::forUser($user, $classSectionId)`.
+allocation is for a different academic session.
+
+**Built in Phase 2 (`StudentAccess`):** the rule applies when the permission comes only from a teacher role.
+Teachers see the students and attendance of every section they teach in the running year; only the class
+teacher marks a day or asks for a correction. A student outside those sections is `404`. A person who may
+neither change nor export student records (librarian, transport manager, receptionist) sees name, class,
+number and the main guardian's name and phone, not the full record.
 
 ### 6.2 Parent-child scoping (R-PC)
 `parent_guardian` records resolve through `GuardianStudentLink` (FR-STU-4). Every
@@ -279,7 +284,7 @@ FR-AUTH-5 rules — all must hold:
 
 | Rule | Enforced by | Primary test |
 |---|---|---|
-| R-CT | `ClassTeacherPolicy` scope + allocation lookup | Pest: teacher of Class 5 cannot mark Class 6 |
+| R-CT | `StudentAccess` query + open `teacher_assignments` | Pest: teacher of Class 5 cannot mark Class 6 |
 | R-PC | `GuardianStudentLink` filter in Policy + query scope | Pest: parent A gets 404 for parent B's child |
 | R-SELF | Policy id comparison, 404 on mismatch | Pest: student A `GET /students/{B}` ⇒ 404 |
 | R-CONF | Permission strings absent from role seeds | Pest: HR cannot `GET /payroll/structures` |

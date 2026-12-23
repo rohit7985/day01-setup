@@ -1,6 +1,6 @@
 # School ERP & HRMS — Multi-tenant SaaS for Indian Private Schools
 
-**Status:** Phase 1 (foundation) approved; Phase 2 in progress · **Last updated:** 2026-12-23
+**Status:** Phase 1 (foundation) approved; Phase 2 built, waiting for approval · **Last updated:** 2026-12-23
 **Audience:** the project owner, future contributors, and AI agents working in this repo.
 
 A production-oriented, multi-tenant School ERP & HRMS SaaS for Indian private schools (Classes 1–12),
@@ -15,11 +15,17 @@ designed in from day one.
 
 - **Schools:** sign-in with optional two-step verification, password reset, people and invitations, roles,
   school profile, logo, settings, branches, subscription, support requests and an activity log.
+- **Academic setup:** years, classes, sections, subjects, streams, holidays and who teaches what.
+- **Students:** a register with guardians, siblings, consent, photo and papers; Excel import with a check of
+  every row first; leaving and returning; moving a class into the next year with its history kept.
+- **Admissions:** enquiry, application, papers, approval and a place in a class.
+- **Attendance:** one mark a day per student, a cut-off, corrections decided by a second person, a month report.
+- **Reports:** class strength, admission and withdrawal registers, Excel downloads and printing.
 - **Platform team:** onboarding a school, plans, subscriptions, suspend and resume, tickets, time-limited
   read-only support access and system health.
 - **Everywhere:** each school sees only its own data; English and Hindi; light and dark; phone and desktop.
 
-Students, attendance, fees, payroll and the other modules are **not built yet**; they arrive from Phase 2
+Fees, payroll, leave, exams, parent sign-in and the other modules are **not built yet**; they arrive from Phase 3
 (`docs/DEVELOPMENT_ROADMAP.md`). What was tested and what was not: `docs/PROGRESS.md` §1.
 
 ---
@@ -42,8 +48,8 @@ make dev-api        # API on http://localhost:8000
 make dev-web        # app on http://localhost:5180
 ```
 
-Emails, such as invitations and password resets, are written to `backend/storage/logs/mail.log`. They are
-queued, so run `make dev-queue` in a third terminal to have them sent.
+Emails, such as invitations and password resets, are written to `backend/storage/logs/mail.log`. Emails and
+the Excel student import are queued, so run `make dev-queue` in a third terminal to have them processed.
 
 ### With Docker
 
@@ -109,7 +115,7 @@ school-erp/
 ├── README.md                 ← this file
 ├── AGENTS.md                 ← working agreement for AI/human contributors
 ├── Makefile                  ← every common command
-├── backend/                  Laravel API: app/Domain/{Tenancy,Identity,Platform}, app/Http, tests
+├── backend/                  Laravel API: app/Domain (one folder per module), app/Http, tests
 ├── frontend/                 React app: src/{app,features,shared}, e2e
 ├── docker/, docker-compose*.yml
 └── docs/                     (CI: ../.github/workflows/school-erp-ci.yml)
@@ -131,7 +137,7 @@ school-erp/
     ├── TESTING_STRATEGY.md        test pyramid, isolation suite, CI gates, severity
     ├── DEPLOYMENT_GUIDE.md        environments, release, DR runbooks, monitoring
     ├── DEVELOPMENT_ROADMAP.md     Phases 0–9 with exit criteria + risk register
-    ├── DECISIONS.md               ADR-001…015 + open questions
+    ├── DECISIONS.md               ADR-001…017 + open questions
     ├── PROGRESS.md                live status, research log, next actions
     └── research/
         ├── COMPETITORS_RAW.md     9 competitors, 24 sources, fetched 2026-12-18
