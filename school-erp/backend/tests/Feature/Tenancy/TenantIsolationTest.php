@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Domain\Academics\Models\AcademicSession;
+use App\Domain\Academics\Models\Holiday;
+use App\Domain\Academics\Models\SchoolClass;
+use App\Domain\Academics\Models\Section;
+use App\Domain\Academics\Models\Stream;
+use App\Domain\Academics\Models\Subject;
+use App\Domain\Academics\Models\TeacherAssignment;
 use App\Domain\Identity\Jobs\SendInvitation;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\SchoolMembership;
@@ -27,6 +34,16 @@ function foreignIds($test): array
 
     return $test->inSchool($school, fn () => [
         'branch' => SchoolBranch::query()->firstOrFail()->id,
+        'academicSession' => AcademicSession::query()->firstOrFail()->id,
+        'schoolClass' => SchoolClass::query()->firstOrFail()->id,
+        'section' => Section::query()->firstOrFail()->id,
+        'subject' => Subject::query()->firstOrFail()->id,
+        'stream' => Stream::query()->create(['name' => 'Green stream'])->id,
+        'holiday' => Holiday::query()->firstOrFail()->id,
+        'teacherAssignment' => TeacherAssignment::query()->create([
+            'section_id' => Section::query()->firstOrFail()->id, 'subject_id' => Subject::query()->firstOrFail()->id,
+            'user_id' => $test->user('teacher@greenvalley.test')->id, 'from_date' => '2026-04-01',
+        ])->id,
         'member' => $test->membership('teacher@greenvalley.test', $school)->id,
         'invitation' => UserInvitation::query()->create(['name' => 'Asha Rao', 'email' => 'asha@greenvalley.test', 'role_ids' => [1]])->id,
         'role' => Role::query()->create(['name' => 'custom_x', 'guard_name' => 'web', 'school_id' => $school->id, 'display_name' => 'Coach', 'is_system' => false])->id,
@@ -39,6 +56,12 @@ it('answers 404 for another school\'s record on every tenant route that takes an
         'branch' => ['name' => 'Taken over'],
         'role' => ['display_name' => 'Taken over'],
         'member' => ['status' => 'suspended'],
+        'academicSession' => ['name' => 'Taken over'],
+        'schoolClass' => ['name' => 'X'],
+        'section' => ['name' => 'X'],
+        'subject' => ['name' => 'X'],
+        'stream' => ['name' => 'X'],
+        'holiday' => ['name' => 'X', 'starts_on' => '2026-05-01', 'ends_on' => '2026-05-01', 'type' => 'school'],
     ];
     $checked = 0;
 
@@ -49,14 +72,21 @@ it('answers 404 for another school\'s record on every tenant route that takes an
 
         $name = $route->parameterNames()[0];
         expect($ids)->toHaveKey($name); // a new kind of record must be added above
-        $body = str_ends_with($route->uri(), 'roles') ? ['role_ids' => [$this->role($this->sunrise(), 'librarian')->id]] : ($payload[$name] ?? []);
+        // A valid body, so that only the foreign id can be the reason for refusing.
+        $body = match (true) {
+            str_ends_with($route->uri(), '/roles') => ['role_ids' => [$this->role($this->sunrise(), 'librarian')->id]],
+            str_ends_with($route->uri(), '/subjects') => ['subjects' => []],
+            str_ends_with($route->uri(), '/class-teacher') => ['user_id' => null],
+            str_ends_with($route->uri(), '/teachers') => ['user_id' => $this->user('teacher@sunrise.test')->id, 'subject_id' => 1],
+            default => $payload[$name] ?? [],
+        };
         $uri = str_replace(['api/v1/', '{'.$name.'}'], ['', (string) $ids[$name]], $route->uri());
 
-        $this->api($route->methods()[0], $uri, $body, as: 'owner@sunrise.test')->assertNotFound();
+        $this->api($route->methods()[0], $uri, $body, as: 'admin@sunrise.test')->assertNotFound(); // holds every permission these routes need
         $checked++;
     }
 
-    expect($checked)->toBeGreaterThanOrEqual(7);
+    expect($checked)->toBeGreaterThanOrEqual(25);
     $this->inSchool($this->greenValley(), function () use ($ids) {
         expect(SchoolBranch::query()->find($ids['branch'])->name)->toBe('Main Campus')
             ->and(Role::query()->find($ids['role'])->display_name)->toBe('Coach')
@@ -72,7 +102,7 @@ it('lists only the active school\'s records', function () {
     ]));
     $this->api('PUT', 'school/profile', ['city' => 'Jaunpur'], as: 'owner@greenvalley.test')->assertOk();
 
-    foreach (['members', 'invitations', 'branches', 'roles', 'support-tickets', 'audit-logs', 'school/profile', 'dashboard', 'subscription'] as $uri) {
+    foreach (['members', 'invitations', 'branches', 'roles', 'support-tickets', 'audit-logs', 'school/profile', 'dashboard', 'subscription', 'streams', 'holidays', 'subjects', 'classes', 'teachers', 'academic-sessions'] as $uri) {
         $body = $this->api('GET', $uri.'?per_page=100', as: 'owner@sunrise.test')->assertOk()->getContent();
         expect($body)->not->toContain('greenvalley')->not->toContain('Green')->not->toContain('Coach');
     }

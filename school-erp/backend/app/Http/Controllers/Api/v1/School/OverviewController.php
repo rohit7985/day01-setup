@@ -68,8 +68,8 @@ class OverviewController
     {
         $query = AuditLog::query()->with('actor')
             ->when($request->filter('action'), static fn ($q, $action) => $q->where('action', $action))
-            ->when($request->filter('from'), static fn ($q, $from) => $q->where('created_at', '>=', now()->parse($from, 'Asia/Kolkata')->startOfDay()->utc()))
-            ->when($request->filter('to'), static fn ($q, $to) => $q->where('created_at', '<=', now()->parse($to, 'Asia/Kolkata')->endOfDay()->utc()));
+            ->when($request->filter('from'), static fn ($q, $from) => $q->where('created_at', '>=', now()->parse($from, config('erp.timezone'))->startOfDay()->utc()))
+            ->when($request->filter('to'), static fn ($q, $to) => $q->where('created_at', '<=', now()->parse($to, config('erp.timezone'))->endOfDay()->utc()));
 
         return AuditLogResource::collection($request->paginate($query, ['action', 'entity_type']));
     }

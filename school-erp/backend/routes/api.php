@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\v1\Academics\CatalogueController;
+use App\Http\Controllers\Api\v1\Academics\StructureController;
 use App\Http\Controllers\Api\v1\Auth\AccountController;
 use App\Http\Controllers\Api\v1\Auth\RecoveryController;
 use App\Http\Controllers\Api\v1\Auth\SessionController;
@@ -92,6 +94,37 @@ Route::middleware(['auth:sanctum', 'account', 'tenant.resolve', 'throttle:api'])
         Route::patch('roles/{role}', [RoleController::class, 'update'])->middleware('permission:role.manage')->whereNumber('role');
         Route::delete('roles/{role}', [RoleController::class, 'destroy'])->middleware('permission:role.manage')->whereNumber('role');
         Route::get('permissions', [RoleController::class, 'permissions'])->middleware('permission:role.view');
+
+        // Academic setup (W2)
+        Route::get('academic-sessions', [StructureController::class, 'sessions'])->middleware('permission:academic_structure.view');
+        Route::post('academic-sessions', [StructureController::class, 'storeSession'])->middleware('permission:academic_session.manage');
+        Route::patch('academic-sessions/{academicSession}', [StructureController::class, 'updateSession'])->middleware('permission:academic_session.manage')->whereNumber('academicSession');
+        Route::post('academic-sessions/{academicSession}/activate', [StructureController::class, 'activateSession'])->middleware('permission:academic_session.manage')->whereNumber('academicSession');
+        Route::get('classes', [StructureController::class, 'classes'])->middleware('permission:academic_structure.view');
+        Route::post('classes', [StructureController::class, 'storeClasses'])->middleware('permission:class.manage');
+        Route::get('classes/{schoolClass}', [StructureController::class, 'showClass'])->middleware('permission:academic_structure.view')->whereNumber('schoolClass');
+        Route::patch('classes/{schoolClass}', [StructureController::class, 'updateClass'])->middleware('permission:class.manage')->whereNumber('schoolClass');
+        Route::delete('classes/{schoolClass}', [StructureController::class, 'destroyClass'])->middleware('permission:class.manage')->whereNumber('schoolClass');
+        Route::put('classes/{schoolClass}/subjects', [StructureController::class, 'setSubjects'])->middleware('permission:subject.manage')->whereNumber('schoolClass');
+        Route::post('classes/{schoolClass}/sections', [StructureController::class, 'storeSection'])->middleware('permission:section.manage')->whereNumber('schoolClass');
+        Route::patch('sections/{section}', [StructureController::class, 'updateSection'])->middleware('permission:section.manage')->whereNumber('section');
+        Route::delete('sections/{section}', [StructureController::class, 'destroySection'])->middleware('permission:section.manage')->whereNumber('section');
+        Route::get('teachers', [StructureController::class, 'teachers'])->middleware('permission:academic_structure.view');
+        Route::put('sections/{section}/class-teacher', [StructureController::class, 'setClassTeacher'])->middleware('permission:class_teacher.assign')->whereNumber('section');
+        Route::post('sections/{section}/teachers', [StructureController::class, 'addSubjectTeacher'])->middleware('permission:subject_teacher.assign')->whereNumber('section');
+        Route::delete('teacher-assignments/{teacherAssignment}', [StructureController::class, 'endAssignment'])->middleware('permission:subject_teacher.assign')->whereNumber('teacherAssignment');
+        Route::get('subjects', [CatalogueController::class, 'subjects'])->middleware('permission:academic_structure.view');
+        Route::post('subjects', [CatalogueController::class, 'storeSubject'])->middleware('permission:subject.manage');
+        Route::patch('subjects/{subject}', [CatalogueController::class, 'updateSubject'])->middleware('permission:subject.manage')->whereNumber('subject');
+        Route::delete('subjects/{subject}', [CatalogueController::class, 'destroySubject'])->middleware('permission:subject.manage')->whereNumber('subject');
+        Route::get('streams', [CatalogueController::class, 'streams'])->middleware('permission:academic_structure.view');
+        Route::post('streams', [CatalogueController::class, 'storeStream'])->middleware('permission:stream.manage');
+        Route::patch('streams/{stream}', [CatalogueController::class, 'updateStream'])->middleware('permission:stream.manage')->whereNumber('stream');
+        Route::delete('streams/{stream}', [CatalogueController::class, 'destroyStream'])->middleware('permission:stream.manage')->whereNumber('stream');
+        Route::get('holidays', [CatalogueController::class, 'holidays'])->middleware('permission:academic_structure.view');
+        Route::post('holidays', [CatalogueController::class, 'storeHoliday'])->middleware('permission:holiday_calendar.manage');
+        Route::patch('holidays/{holiday}', [CatalogueController::class, 'updateHoliday'])->middleware('permission:holiday_calendar.manage')->whereNumber('holiday');
+        Route::delete('holidays/{holiday}', [CatalogueController::class, 'destroyHoliday'])->middleware('permission:holiday_calendar.manage')->whereNumber('holiday');
 
         Route::get('subscription', [OverviewController::class, 'subscription'])->middleware('permission:subscription.view');
         Route::get('audit-logs', [OverviewController::class, 'auditLogs'])->middleware('permission:audit.view');

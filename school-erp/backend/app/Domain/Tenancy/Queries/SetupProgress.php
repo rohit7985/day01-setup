@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Tenancy\Queries;
 
+use App\Domain\Academics\Models\SchoolClass;
 use App\Domain\Identity\Models\SchoolMembership;
 use App\Domain\Identity\Models\UserInvitation;
 use App\Domain\Tenancy\Models\School;
@@ -31,6 +32,7 @@ final class SetupProgress
                 'done' => SchoolMembership::query()->count() > 1 || UserInvitation::query()->where('invited_by', '!=', $school->created_by)->exists(),
                 'required' => false,
             ],
+            ['key' => 'academics', 'done' => SchoolClass::query()->exists(), 'required' => false],
         ];
 
         return [

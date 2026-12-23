@@ -156,12 +156,46 @@ return [
             'title' => 'Main branch',
             'detail' => 'The main branch cannot be made inactive.',
         ],
+        'session-closed' => [
+            'title' => 'Year is closed',
+            'detail' => 'A closed academic year cannot be changed.',
+        ],
+        'session-not-draft' => [
+            'title' => 'Cannot start this year',
+            'detail' => 'Only a year that has not started can be started.',
+        ],
+        'session-without-classes' => [
+            'title' => 'No classes yet',
+            'detail' => 'Add classes to this year before starting it.',
+        ],
+        'class-in-use' => [
+            'title' => 'Class has sections',
+            'detail' => 'Remove its sections first.',
+        ],
+        'section-in-use' => [
+            'title' => 'Section is in use',
+            'detail' => 'Teachers have been assigned to this section, so it is kept for the record.',
+        ],
+        'subject-has-teacher' => [
+            'title' => 'Subject has a teacher',
+            'detail' => 'End the teacher\'s assignment before removing the subject.',
+        ],
+        'item-in-use' => [
+            'title' => 'Still in use',
+            'detail' => 'Classes use this. Remove it from them first.',
+        ],
     ],
     'limits' => [
         'students' => 'students',
         'staff' => 'staff members',
         'branches' => 'branch(es)',
     ],
+    'session_overlap' => 'These dates overlap with :name.',
+    'session_end_before_start' => 'The year must end after it starts.',
+    'classes_exist' => 'Already in this year: :names.',
+    'subject_twice' => 'A subject is listed twice.',
+    'subject_not_taught' => 'This subject is not taught in this section.',
+    'not_a_teacher' => 'Choose an active staff member of this school.',
     'unknown_field' => 'This field is not accepted.',
     'unknown_setting' => 'Unknown setting: :key.',
     'day_end_before_start' => 'School must end after it starts.',

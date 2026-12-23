@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Domain\Academics\Actions\AssignTeacher;
+use App\Domain\Academics\Actions\ManageClass;
+use App\Domain\Academics\Actions\ManageSession;
+use App\Domain\Academics\Models\AcademicSession;
+use App\Domain\Academics\Models\Holiday;
+use App\Domain\Academics\Models\Subject;
 use App\Domain\Identity\Actions\ProvisionRoles;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\SchoolMembership;
@@ -81,8 +87,37 @@ class DemoSchoolsSeeder extends Seeder
                 }
 
                 $this->join($this->user(self::SHARED_USER, 'Meera Joshi'), $school, $spec['shared_role'], $assignment);
+                $this->academics($spec['domain']);
             });
         }
+    }
+
+    /** The same running year, classes and subjects in both schools. */
+    private function academics(string $domain): void
+    {
+        if (AcademicSession::query()->exists()) {
+            return;
+        }
+
+        $owner = $this->user('owner@'.$domain, '')->id;
+        $today = now(config('erp.timezone'));
+        $year = $today->month >= 4 ? $today->year : $today->year - 1;
+        $session = app(ManageSession::class)->create([
+            'name' => $year.'-'.substr((string) ($year + 1), 2), 'start_date' => "$year-04-01", 'end_date' => ($year + 1).'-03-31',
+        ], $owner);
+        $subjects = collect([['English', 'अंग्रेज़ी', 'ENG', 'Languages'], ['Hindi', 'हिन्दी', 'HIN', 'Languages'], ['Mathematics', 'गणित', 'MAT', null], ['Science', 'विज्ञान', 'SCI', null]])
+            ->map(static fn (array $s) => Subject::query()->create(['name' => $s[0], 'name_hi' => $s[1], 'code' => $s[2], 'group_name' => $s[3]]));
+        $rows = $subjects->map(static fn (Subject $s): array => ['subject_id' => $s->id, 'is_compulsory' => true])->values()->all();
+        $classes = app(ManageClass::class);
+
+        foreach ($classes->createMany($session, [6, 7, 8], ['A', 'B']) as $class) {
+            $classes->setSubjects($class, $rows);
+        }
+
+        app(ManageSession::class)->activate($session);
+        Holiday::query()->create(['name' => 'Republic Day', 'name_hi' => 'गणतंत्र दिवस', 'starts_on' => ($year + 1).'-01-26', 'ends_on' => ($year + 1).'-01-26', 'type' => 'national']);
+        $section = $session->classes()->where('numeric_level', 6)->firstOrFail()->sections()->firstOrFail();
+        app(AssignTeacher::class)->classTeacher($section, $this->user('teacher@'.$domain, '')->id, $owner);
     }
 
     private function user(string $email, string $name): User

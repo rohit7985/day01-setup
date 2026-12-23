@@ -19,6 +19,9 @@ return [
         'ip_lock_seconds' => 60,
     ],
 
+    // School days, cut-offs and displayed times follow this; timestamps are stored in UTC (ADR-010).
+    'timezone' => 'Asia/Kolkata',
+
     // Every sign-in, reset and invitation request from one address. A whole school often shares one.
     'auth_requests_per_minute' => (int) env('AUTH_REQUESTS_PER_MINUTE', 60),
 
