@@ -1,6 +1,6 @@
 # Deployment Guide — School ERP & HRMS
 
-**Version:** 0.2 · Updated: 2026-12-23 · Status: §2–4 match the files in the repo. **The images have not been built and nothing has been deployed yet**
+**Version:** 0.2 · Updated: 2026-12-23 · Status: §2–4 match the files in the repo. CI builds the images and starts the development stack. **Nothing has been deployed yet**
 Related: `DECISIONS.md` (ADR-013 deployment, ADR-009 storage, ADR-008 queues), `SECURITY_POLICY.md` §7 (infra controls), `TESTING_STRATEGY.md` §6 (CI/CD gates), `SYSTEM_ARCHITECTURE.md` §8.
 
 > **Golden rules:** no destructive command against production without explicit human approval;

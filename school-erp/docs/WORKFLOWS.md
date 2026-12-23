@@ -31,12 +31,12 @@ Related: `PRODUCT_REQUIREMENTS.md` (FR IDs), `DATABASE_DESIGN.md` §8 (state mac
 **Actors:** School admin, Class teacher (assign), System.
 **Trigger:** New session starts / annual promotion cycle.
 
-1. Admin creates `academic_sessions` (name, start/end, board) `[BR]` only one session may be `current` at a time.
-2. Admin creates classes/sections **for the new session** (they are session-scoped).
+1. Admin creates `academic_sessions` (name, start/end) `[BR]` years may not overlap; only one may be `current`. Starting a year closes the running one, which cannot be reopened (ADR-016).
+2. Admin creates classes/sections **for the new session** (they are session-scoped), or copies them from another year. Teachers are assigned again.
 3. **Promotion run:** select source session + class → system proposes promotion based on rules (pass criteria/next class) → admin reviews a diff table (stay/promote/hold-back) → confirms.
 4. Each promoted student gets a **new** `student_enrollments` row in the new session; the old row is never updated (history preserved, `DATABASE_DESIGN.md` §9) `[AUDIT]`.
 5. Roll numbers assigned (or imported) with uniqueness `(section_id, roll_no)`; conflicts reported, not overwritten.
-**Edge cases:** student retained → `status` unchanged, enrollment in same class; transferred out → `status = transferred` + TC workflow (W9); session closed → all writes to it blocked except admin-with-permission corrections `[403]`.
+**Edge cases:** student retained → `status` unchanged, enrollment in same class; transferred out → `status = transferred` + TC workflow (W9); session closed → all writes to its classes, sections and teachers are refused `[409]`.
 **States:** session `draft → current → closed`.
 
 ---

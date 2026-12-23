@@ -89,8 +89,8 @@ users ──< school_memberships >── schools ──< school_branches
 - students 1—N student_enrollments N—1 sections (per session); one enrollment per
   (student, session) — enforced by `UNIQUE(student_id, academic_session_id)`.
 - students N—N guardians via student_guardians (with `is_primary`, `can_login`).
-- classes N—N subjects via class_subjects (adds `is_compulsory`, `stream_id`, default marks);
-  teacher_assignments link (section+subject) → employee.
+- classes N—N subjects via class_subjects (adds `is_compulsory`, `stream_id`);
+  teacher_assignments link section and subject → user, without a subject for the class teacher (ADR-016).
 - employees 1—N employment_history (append-only), 1—N payroll_items via payroll_runs.
 - fee_invoices 1—N fee_invoice_items; payments N—N invoices via payment_allocations;
   fee_receipts 1—1 payment (per receipt issue; cancellations recorded, row retained).
@@ -111,7 +111,10 @@ users ──< school_memberships >── schools ──< school_branches
 | payments | `(school_id, gateway_payment_id)` ← idempotency anchor (ADR-007) |
 | payroll_runs | `(school_id, period_year, period_month)` |
 | payslips | `(school_id, payslip_number)` |
-| academic_sessions | `(school_id, name)` |
+| academic_sessions | `(school_id, name)`, `(current_for_school)` |
+| sections | `(class_id, name)` |
+| subjects | `(school_id, name)`, `(school_id, code)` |
+| teacher_assignments | `(active_key)` ← one class teacher per section |
 | classes | `(school_id, academic_session_id, name)` |
 | users | `email` (one account across schools) |
 | school_memberships | `(school_id, user_id)` |

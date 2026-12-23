@@ -195,6 +195,20 @@ modules plug in.
 school submits by official channels. No claim of direct government API integration unless an
 authorized, verified API exists at that time.
 
+## ADR-016: Academic structure
+
+**Status:** Accepted (Phase 2, 2026-12-23)
+**Decision:**
+- A year moves `draft → current → closed`. Starting one closes the running one for good. A generated
+  unique column lets the database itself refuse two current years. Years may not overlap.
+- Classes and sections belong to a year, so last year's structure cannot change under its students.
+  Subjects and streams belong to the school and are reused every year.
+- Teachers are linked by user account, because staff records arrive only in Phase 3. The class teacher
+  is an assignment without a subject; there is no second copy on the section. Ended assignments stay.
+- A holiday is a range of days. The type `working_day` opens a day that is normally off.
+**Consequences:** Someone needs an account in the school before they can be assigned. Phase 3 links
+staff records to the same accounts. Correcting a closed year needs a new, audited path if schools ask.
+
 ---
 
 ## Open questions / assumptions to validate (tracked in PROGRESS.md)

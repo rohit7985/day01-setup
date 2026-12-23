@@ -54,8 +54,8 @@ MVP = Phases 1–3 (matches PRD MVP scope minus Phase 5/6 modules, which the PRD
 
 **Explicitly out of scope:** any business module.
 
-**Result (2026-12-23):** all ten scope items are built. Not yet shown:
-the Docker images (no Docker access on the build machine). Details in `PROGRESS.md` §1.
+**Result (2026-12-23):** all ten scope items are built. The Docker
+images are built and started by CI. Details in `PROGRESS.md` §1.
 
 ---
 

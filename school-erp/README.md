@@ -52,7 +52,7 @@ cp .env.example .env     # fill in every empty value; the file says how to gener
 make up && make seed     # app on http://localhost:8080, emails on http://localhost:8025
 ```
 
-The images have not been built yet on the development machine; see `docs/PROGRESS.md` §1.
+CI builds these images on every push and signs in through Nginx. They have not been built on the development machine.
 
 ### Demo accounts
 

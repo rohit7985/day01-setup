@@ -123,16 +123,20 @@ GET/POST /support-tickets                           [support_ticket.view / .crea
 GET    /audit-logs                                  [audit.view]
 ```
 
-### 3.2b Academic setup — Phase 2 (planned)
+### 3.2b Academic setup — running since Phase 2 (FR-ACA-*)
+Reading needs `academic_structure.view`; the permission shown is for writing.
 ```
-GET/POST /sessions                                  [academic_session.manage]              (FR-ACA-1)
-POST     /sessions/{id}/close                       [academic_session.manage]
-GET/POST /classes, /sections, /subjects             [class.manage / section.manage / subject.manage]
-POST     /sections/{id}/assign-class-teacher        [class_teacher.assign]
-GET/POST /teacher-assignments                       [subject_teacher.assign]
-POST     /promotions/preview  ·  /promotions/commit [promotion.run]                        (W2, FR-ACA-4)
-GET/POST /holidays                                  [holiday_calendar.manage]
+GET/POST /academic-sessions · PATCH /{id}           [academic_session.manage]   POST copy_from copies classes, sections, subjects
+POST     /academic-sessions/{id}/activate           [academic_session.manage]   closes the running year for good
+GET/POST /classes · GET/PATCH/DELETE /{id}          [class.manage]              ?filter[session]=, default the running year
+PUT      /classes/{id}/subjects                     [subject.manage]            replaces the whole list
+POST     /classes/{id}/sections · PATCH/DELETE /sections/{id}   [section.manage]
+PUT      /sections/{id}/class-teacher               [class_teacher.assign]      user_id null = nobody
+POST     /sections/{id}/teachers · DELETE /teacher-assignments/{id}   [subject_teacher.assign]
+GET      /teachers                                  people who may be assigned
+GET/POST /subjects, /streams, /holidays · PATCH/DELETE /{id}   [subject.manage / stream.manage / holiday_calendar.manage]
 ```
+Planned for later in Phase 2: `POST /promotions/preview`, `/promotions/commit` `[promotion.run]` (W2, FR-ACA-4).
 
 ### 3.3 Admissions & students — MVP
 ```

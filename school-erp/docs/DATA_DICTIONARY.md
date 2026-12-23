@@ -1,6 +1,6 @@
 # Data Dictionary — School ERP & HRMS
 
-**Version:** 0.2 · Updated: 2026-12-23 (§1–2 match the Phase 1 migrations, later sections are design) · DBMS: MySQL 8.4 (InnoDB, `utf8mb4`, `utf8mb4_0900_ai_ci`)
+**Version:** 0.2 · Updated: 2026-12-23 (§1–3 match the migrations, later sections are design unless they name one) · DBMS: MySQL 8.4 (InnoDB, `utf8mb4`, `utf8mb4_0900_ai_ci`)
 Related: `DATABASE_DESIGN.md` (conventions, state machines, unique keys), `ER_DIAGRAM.md` (Mermaid ERs — keep in sync), `SRS.md` §3.4, `PRIVACY_REQUIREMENTS.md` §2 (data classes).
 
 > **Status:** design-level dictionary produced in Phase 0 from the domain model. **Authoritative for
@@ -144,29 +144,31 @@ Not created: counters live in the cache; failures and successes are in `audit_lo
 
 ## 3. Academics
 
+Matches migration `2026_12_24_000001` (ADR-016). All tables carry `created_at`, `updated_at`.
+
 ### `academic_sessions`
-**`school_id`** · `name VARCHAR(32)` (e.g. `2026-27`) · `start_date`, `end_date DATE` · `is_current TINYINT(1)` · `status` (`draft, current, closed`) · `board` · `created_by`. **U: `(school_id, name)`**; partial uniqueness for single `is_current` enforced in Action + test.
+**`school_id`** · `name VARCHAR(32)` (e.g. `2026-27`) · `start_date`, `end_date DATE` · `status` (`draft, current, closed`) · `current_for_school` (generated: `school_id` while current, else NULL) · `created_by`. **U: `(school_id, name)`, `(current_for_school)`** — the database allows one current year per school. Years may not overlap (Action + test).
 
 ### `classes`
-**`school_id`** · `academic_session_id FK` · `name VARCHAR(32)` (`Class 1`…`Class 12`) · `numeric_level TINYINT` (1–12, ordering) · `is_active`. **U: `(school_id, academic_session_id, name)`**.
+**`school_id`** · `academic_session_id FK` · `name VARCHAR(32)` (`Class 1`…`Class 12`, may be renamed) · `numeric_level TINYINT` (1–12, ordering and promotion). **U: `(school_id, academic_session_id, name)`**.
 
 ### `sections`
-**`school_id`** · `class_id FK` · `name VARCHAR(16)` (`A`, `B`) · `class_teacher_employee_id FK NULL` · `capacity INT NULL` · `room VARCHAR(32) NULL`. **U: `(class_id, name)`**.
+**`school_id`** · `class_id FK` · `stream_id FK NULL` · `name VARCHAR(16)` (`A`, `B`) · `capacity SMALLINT NULL` · `room VARCHAR(32) NULL`. **U: `(class_id, name)`**. The class teacher is the open `teacher_assignments` row without a subject.
 
 ### `streams`
-**`school_id`** · `academic_session_id FK` · `name VARCHAR(64)` (`Science`, `Commerce`, `Humanities`, school-defined — **configurable, not hardcoded**, FR-ACA-1). **U: `(school_id, academic_session_id, name)`**.
+**`school_id`** · `name VARCHAR(64)` (`Science`, `Commerce`, `Humanities`, school-defined — **configurable, not hardcoded**, FR-ACA-1). **U: `(school_id, name)`**. Shared by all years.
 
 ### `subjects`
-**`school_id`** · `name VARCHAR(64)` · `code VARCHAR(16) NULL` · `is_elective TINYINT(1)` · `board_subject_code NULL`. **U: `(school_id, code)`** when code present.
+**`school_id`** · `name VARCHAR(64)` · `name_hi VARCHAR(64) NULL` · `code VARCHAR(16) NULL` · `group_name VARCHAR(64) NULL` (e.g. Languages). **U: `(school_id, name)`, `(school_id, code)`**. Shared by all years.
 
 ### `class_subjects`
-**`school_id`** · `class_id FK` · `subject_id FK` · `stream_id FK NULL` · `is_compulsory TINYINT(1)` · `default_max_marks INT` · `is_optional TINYINT(1)`. **U: `(class_id, subject_id, COALESCE(stream_id,0))`** (implemented as unique with a `stream_key` column if needed).
+**`school_id`** · `class_id FK` · `subject_id FK` · `stream_id FK NULL` (NULL = every stream) · `stream_key` (generated: `stream_id` or 0) · `is_compulsory TINYINT(1)`. **U: `(class_id, subject_id, stream_key)`**. Marks columns arrive with examinations (Phase 5).
 
 ### `teacher_assignments`
-**`school_id`** · `section_id FK` · `subject_id FK` · `employee_id FK` · `academic_session_id FK` · `is_class_teacher TINYINT(1)` · `from_date`, `to_date NULL`. **U: `(section_id, subject_id, employee_id, from_date)`**. Drives R-CT scoping.
+**`school_id`** · `section_id FK` · `subject_id FK NULL` (NULL = class teacher) · `user_id FK` · `from_date`, `to_date NULL` · `active_key` (generated while `to_date` is NULL) · `assigned_by`. **U: `(active_key)`** — one class teacher per section, one open row per teacher and subject. Ended rows are kept. Drives R-CT scoping.
 
 ### `holidays`
-**`school_id`** · `name`, `name_hi` · `date DATE` · `type` (`national, religious, school, optional`) · `is_working_day_override TINYINT(1)`. **U: `(school_id, date, name)`**. Used by attendance % and leave day counts (FR-ATT-2).
+**`school_id`** · `name`, `name_hi NULL` · `starts_on`, `ends_on DATE` (same day for one day) · `type` (`national, religious, school, optional, working_day`). `optional` leaves the school open; `working_day` opens a weekly day off. **U: `(school_id, starts_on, name)`**. Used by attendance % and leave day counts (FR-ATT-2).
 
 ### `school_periods`
 **`school_id`** · `name` (`Period 1`) · `start_time`, `end_time TIME` · `ordinal TINYINT` · `break_type NULL`. **U: `(school_id, ordinal)`** (Phase 5 timetable).

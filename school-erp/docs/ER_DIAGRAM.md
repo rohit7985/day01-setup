@@ -158,9 +158,11 @@ erDiagram
     students ||--o{ student_enrollments : has
     students ||--o{ student_documents : owns
     students }o--o{ guardians : via_student_guardians
-    academic_sessions ||--o{ teacher_assignments : staffs
+    subjects |o--o{ teacher_assignments : covers
+    streams |o--o{ sections : groups
+    schools ||--o{ holidays : observes
     sections ||--o{ teacher_assignments : class_teacher
-    employees ||--o{ teacher_assignments : teaches
+    users ||--o{ teacher_assignments : teaches
     schools ||--o{ admission_enquiries : receives
     admission_enquiries ||--o{ admission_applications : converts
     academic_sessions ||--o{ admission_applications : targets
@@ -171,58 +173,57 @@ erDiagram
         bigint id PK
         bigint school_id FK
         varchar name U "e.g. 2026-27"
-        date start_date "default Apr 1"
-        date end_date "default Mar 31"
-        bool is_current
-        varchar status "upcoming/active/closed"
+        date start_date
+        date end_date
+        varchar status "draft/current/closed"
+        bigint current_for_school U "generated, one current per school"
     }
     classes {
         bigint id PK
         bigint school_id FK
         bigint academic_session_id FK
         varchar name U "Class 1..12 per session"
-        int level "1-12"
-        int capacity
-        bigint stream_id "nullable, classes 11-12"
+        tinyint numeric_level "1-12"
     }
     sections {
         bigint id PK
+        bigint school_id FK
         bigint class_id FK
+        bigint stream_id FK "nullable"
         varchar name U "A/B/C per class"
-        int capacity
-        bigint class_teacher_id FK "employees"
+        smallint capacity "nullable"
+        varchar room "nullable"
     }
     streams {
         bigint id PK
         bigint school_id FK
-        varchar name "Science/Commerce/Humanities/custom"
+        varchar name U "per school"
     }
     subjects {
         bigint id PK
         bigint school_id FK
-        varchar code U "per school"
-        varchar name
+        varchar name U "per school"
         varchar name_hi
-        varchar kind "theory/practical/combined"
-        bool is_elective
+        varchar code U "per school, nullable"
+        varchar group_name "e.g. Languages"
     }
     class_subjects {
         bigint id PK
+        bigint school_id FK
         bigint class_id FK
         bigint subject_id FK
-        bigint stream_id FK "nullable filter"
+        bigint stream_id FK "nullable = every stream"
         bool is_compulsory
-        int default_max_marks
-        int default_pass_marks
     }
     teacher_assignments {
         bigint id PK
         bigint school_id FK
-        bigint academic_session_id FK
         bigint section_id FK
-        bigint class_subject_id FK
-        bigint employee_id FK
-        bool is_class_teacher
+        bigint subject_id FK "nullable = class teacher"
+        bigint user_id FK
+        date from_date
+        date to_date "nullable, ended rows kept"
+        varchar active_key U "generated while open"
     }
     students {
         bigint id PK
@@ -466,10 +467,11 @@ erDiagram
     holidays {
         bigint id PK
         bigint school_id FK
-        date holiday_date
         varchar name
-        varchar scope "all/branch"
-        bigint branch_id FK "nullable"
+        varchar name_hi
+        date starts_on
+        date ends_on
+        varchar type "national/religious/school/optional/working_day"
     }
     salary_components {
         bigint id PK

@@ -29,13 +29,13 @@ Phase 2  Academics, students…    in progress
 | OpenAPI export | 57 paths, 67 operations, committed |
 | Encrypted backup, restored into an empty database | worked; a restore over a non-empty database is refused |
 | Compose files | valid for development and production |
-| GitHub checks, first run | backend tests, web app and browser journeys passed; line coverage 91.7 % (gate 80 %). Two jobs failed and were corrected: a stale lock-file checksum, and made-up test passwords reported as secrets |
+| GitHub checks | all jobs pass (commit 568377b): tests with 91.7 % line coverage, web app, browser journeys, secret scan, both images built, stack started and signed in to through Nginx, both images scanned. Earlier runs failed and led to fixes, including a high-severity busybox flaw in the base image (CVE-2026-124747) |
 
 ### Phase 1: what was not run
 
 | Gap | Why | How to close it |
 |---|---|---|
-| Docker images never built; Nginx configuration never loaded | no permission for the Docker socket | `make up` on a machine with Docker access |
+| Docker images not built on the development machine | no permission for the Docker socket | CI does it; `make up` on a machine with Docker access |
 | No load test, penetration test or production deployment | planned for Phase 8 | — |
 | Hindi wording not reviewed by a native speaker | needs a person | before GA |
 
@@ -134,7 +134,7 @@ Phase 2  Academics, students…    in progress
 
 ## 6. Next actions — Phase 2 (`DEVELOPMENT_ROADMAP.md` §3)
 
-1. Academic setup: sessions, classes, sections, subjects, streams, holidays, teacher assignments (FR-ACA-*, W2).
+1. ~~Academic setup: sessions, classes, sections, subjects, streams, holidays, teacher assignments (FR-ACA-*, W2)~~ — built 2026-12-23.
 2. Students, guardians and enrolments (FR-STU-*).
 3. Admissions: enquiry to enrolment, documents, Excel import (FR-ADM2-*, W3).
 4. Attendance with cut-off and corrections (FR-ATT-1/2/3, W4), then promotion (W2.3) and basic reports.
@@ -164,3 +164,5 @@ Phase 2  Academics, students…    in progress
 | 2026-12-23 | Decided: cookie and bearer sessions, school held on the token, scramble instead of l5-swagger, one account per email (ADR-001, 004, 005, 006, 008) | Phase 1 |
 | 2026-12-23 | Development database migrated and seeded with the two demo schools; nothing dropped | Phase 1 |
 | 2026-12-23 | **Phase 1 approved by owner** → Phase 2 opened; branch `feat/school-erp-phase-1` pushed on request | Owner |
+| 2026-12-23 | Academic setup built: 8 tables, 29 routes, 5 screens in two languages (ADR-016) | Phase 2 |
+| 2026-12-23 | Fixed: the web app dropped the stale-tab school check from addresses that already had a filter; the server's own checks were not affected | Phase 2 |
