@@ -146,7 +146,7 @@ No ISO 27001 / SOC 2 / PCI-DSS certification; no "bank-grade security" marketing
 | SEC-12 | Secrets absent from the repo and from any log line | Gitleaks + log canary test |
 
 **Status after Phase 1 (2026-12-23).** SEC-1, 2, 3, 4, 5, 8, 10 and 11 have passing automated tests in
-`backend/tests/Feature`. SEC-12: the log canary test passes; Gitleaks is set up in CI but has not run yet.
+`backend/tests/Feature`. SEC-12: the log canary test passes; Gitleaks runs in CI over the full history.
 SEC-9: production settings are fixed in the Docker files, but the images have not been built yet. SEC-7:
 only the school logo can be uploaded today, and its content is checked. SEC-6 comes with payments in Phase 3.
 A-7 dormant-account flags are not built.

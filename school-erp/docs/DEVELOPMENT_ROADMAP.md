@@ -1,6 +1,6 @@
 # Development Roadmap — School ERP & HRMS
 
-**Version:** 0.2 · Updated: 2026-12-23 · Status: Phase 0 approved 2026-12-20; **Phase 1 built, waiting for owner approval**
+**Version:** 0.2 · Updated: 2026-12-23 · Status: Phase 0 approved 2026-12-20; **Phase 1 approved 2026-12-23; Phase 2 in progress**
 Related: `PRODUCT_REQUIREMENTS.md` (module → phase mapping), `USER_STORIES.md` §10 (story → phase), `TESTING_STRATEGY.md` §5 (definition of done), `DECISIONS.md` ADR-014 (tiers ↔ modules), `PROGRESS.md` (live status).
 
 > **Duration estimates are relative (2-week sprints), not commitments.** Dates are intentionally not
@@ -14,8 +14,8 @@ Related: `PRODUCT_REQUIREMENTS.md` (module → phase mapping), `USER_STORIES.md`
 | Phase | Name | Delivers | Gate to exit |
 |---|---|---|---|
 | **0** | Research & planning | 21 planning documents, sourced research, ADRs | Owner approval of this plan ✅ 2026-12-20 |
-| **1** | Foundation | skeleton, tenancy, auth/RBAC, audit, CI, feature gates | isolation suite green in CI; 40+ tests ← *you are here: built, awaiting approval* |
-| **2** | Academics, students, admissions, attendance | session/classes/subjects, student master, admission pipeline, attendance | W1–W4 flows demoable end-to-end |
+| **1** | Foundation | skeleton, tenancy, auth/RBAC, audit, CI, feature gates | isolation suite green in CI; 40+ tests ✅ 2026-12-23 |
+| **2** | Academics, students, admissions, attendance | session/classes/subjects, student master, admission pipeline, attendance | W1–W4 flows demoable end-to-end ← *you are here* |
 | **3** | Fees, payments, payroll, leave | invoicing, Razorpay webhook money path, payroll runs, leave ledger | **MVP feature-complete → closed beta** |
 | **4** | HRMS depth, finance, UDISE exports | recruitment→exit, accounting basics, UDISE/CSV exports, reports v2 | accountants' UAT pass; export matches DCF layout |
 | **5** | Exams, timetable, homework | marks, grading, report cards, substitution, assignments | published results immutable; timetable clash checks |
@@ -54,7 +54,7 @@ MVP = Phases 1–3 (matches PRD MVP scope minus Phase 5/6 modules, which the PRD
 
 **Explicitly out of scope:** any business module.
 
-**Result (2026-12-23):** all ten scope items are built. Not yet shown: CI running on GitHub (nothing is pushed) and
+**Result (2026-12-23):** all ten scope items are built. Not yet shown:
 the Docker images (no Docker access on the build machine). Details in `PROGRESS.md` §1.
 
 ---

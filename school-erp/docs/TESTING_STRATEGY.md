@@ -166,7 +166,7 @@ A phase (or feature slice) is done only when **all** are true:
 ## 6. CI pipeline (GitHub Actions)
 
 **Built:** one workflow, `.github/workflows/school-erp-ci.yml`, with the jobs `backend-static`, `backend-tests`,
-`frontend`, `e2e`, `images` and `gitleaks`. It has **not run yet**, because nothing has been pushed. Nightly and
+`frontend`, `e2e`, `images` and `gitleaks`. It runs on every push that touches the project. Nightly and
 deploy workflows come later; the tables below remain the target.
 
 **Run locally** (from `school-erp/`):

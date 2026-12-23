@@ -1,6 +1,6 @@
 # School ERP & HRMS — Multi-tenant SaaS for Indian Private Schools
 
-**Status:** Phase 1 (foundation) built, waiting for owner approval · **Last updated:** 2026-12-23
+**Status:** Phase 1 (foundation) approved; Phase 2 in progress · **Last updated:** 2026-12-23
 **Audience:** the project owner, future contributors, and AI agents working in this repo.
 
 A production-oriented, multi-tenant School ERP & HRMS SaaS for Indian private schools (Classes 1–12),

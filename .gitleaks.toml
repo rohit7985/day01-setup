@@ -1,0 +1,11 @@
+# Default rules, plus one narrow exception: made-up passwords in the School ERP's automated tests.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+  [[rules.allowlists]]
+  description = "Fictional passwords for fictional people, used only in tests"
+  condition = "AND"
+  paths = ['''^school-erp/backend/tests/''']
+  regexes = ['''^(Lotus-Pond-4821|Attacker-Choice-1)$''']

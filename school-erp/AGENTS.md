@@ -6,10 +6,10 @@ safe, and honest. Read this before touching anything. Companion: `README.md` (wh
 
 ---
 
-## 1. Phase gate (currently: Phase 1 — foundation, built and awaiting approval)
+## 1. Phase gate (currently: Phase 2 — academics, students, admissions, attendance)
 
-- **No Phase 2 work** (academics, students, admissions, attendance) until the owner approves Phase 1.
-  Fixes and improvements to Phase 1 are welcome.
+- Phase 1 was approved on 2026-12-23. **No Phase 3 work** (fees, payments, payroll, leave) until the owner
+  approves Phase 2.
 - **No remote pushes, no force-push, no file deletions, no history rewrites** without explicit
   approval.
 - Planning-document edits are welcome: keep cross-references intact (see §5).

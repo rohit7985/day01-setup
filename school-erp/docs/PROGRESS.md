@@ -1,6 +1,6 @@
 # Progress — School ERP & HRMS
 
-**Last updated:** 2026-12-23 · **Current phase:** 1 (Foundation) · **Status:** built and tested locally, waiting for owner approval
+**Last updated:** 2026-12-23 · **Current phase:** 2 (Academics, students, admissions, attendance) · **Status:** Phase 1 approved, Phase 2 started
 Related: `DEVELOPMENT_ROADMAP.md` (plan), `DECISIONS.md` (ADRs + open questions), `docs/MARKET_RESEARCH.md`, `docs/research/*` (evidence).
 
 ---
@@ -9,12 +9,12 @@ Related: `DEVELOPMENT_ROADMAP.md` (plan), `DECISIONS.md` (ADRs + open questions)
 
 ```
 Phase 0  Research and planning   APPROVED 2026-12-20
-Phase 1  Foundation              BUILT 2026-12-23, waiting for owner approval
-Phase 2  Academics, students…    not started
+Phase 1  Foundation              APPROVED 2026-12-23
+Phase 2  Academics, students…    in progress
 ```
 
-**Rule in force:** Phase 2 does not start until the owner approves Phase 1. Pushing to a remote, deleting files
-and deploying also need approval.
+**Rule in force:** Phase 3 does not start until the owner approves Phase 2. The owner approved pushing
+`feat/school-erp-phase-1`; other pushes, deleting files and deploying still need approval.
 
 ### Phase 1: what was run (2026-12-23, local machine: PHP 8.5, Node 22, MySQL 8.4)
 
@@ -29,14 +29,13 @@ and deploying also need approval.
 | OpenAPI export | 57 paths, 67 operations, committed |
 | Encrypted backup, restored into an empty database | worked; a restore over a non-empty database is refused |
 | Compose files | valid for development and production |
+| GitHub checks, first run | backend tests, web app and browser journeys passed; line coverage 91.7 % (gate 80 %). Two jobs failed and were corrected: a stale lock-file checksum, and made-up test passwords reported as secrets |
 
 ### Phase 1: what was not run
 
 | Gap | Why | How to close it |
 |---|---|---|
 | Docker images never built; Nginx configuration never loaded | no permission for the Docker socket | `make up` on a machine with Docker access |
-| CI has never run | nothing has been pushed | push after approval |
-| Test coverage percentage unknown (gate: 80 %) | no coverage driver on this machine | measured by CI |
 | No load test, penetration test or production deployment | planned for Phase 8 | — |
 | Hindi wording not reviewed by a native speaker | needs a person | before GA |
 
@@ -133,12 +132,12 @@ and deploying also need approval.
 
 ---
 
-## 6. Next actions
+## 6. Next actions — Phase 2 (`DEVELOPMENT_ROADMAP.md` §3)
 
-1. Owner: review Phase 1 and approve it, or say what to change.
-2. Build and start the Docker stack once on a machine with Docker access.
-3. After approval to push: let CI run, and fix anything it finds.
-4. After approval of Phase 2: academic sessions, classes and subjects first (`DEVELOPMENT_ROADMAP.md` §3).
+1. Academic setup: sessions, classes, sections, subjects, streams, holidays, teacher assignments (FR-ACA-*, W2).
+2. Students, guardians and enrolments (FR-STU-*).
+3. Admissions: enquiry to enrolment, documents, Excel import (FR-ADM2-*, W3).
+4. Attendance with cut-off and corrections (FR-ATT-1/2/3, W4), then promotion (W2.3) and basic reports.
 
 ---
 
@@ -164,3 +163,4 @@ and deploying also need approval.
 | 2026-12-23 | Fixed: the OpenAPI export wrote invalid empty schemas and described settings as a list | Phase 1 |
 | 2026-12-23 | Decided: cookie and bearer sessions, school held on the token, scramble instead of l5-swagger, one account per email (ADR-001, 004, 005, 006, 008) | Phase 1 |
 | 2026-12-23 | Development database migrated and seeded with the two demo schools; nothing dropped | Phase 1 |
+| 2026-12-23 | **Phase 1 approved by owner** → Phase 2 opened; branch `feat/school-erp-phase-1` pushed on request | Owner |
