@@ -40,7 +40,7 @@ class AppServiceProvider extends ServiceProvider
             ? Limit::perMinute(300)->by('read:'.($request->user()?->getAuthIdentifier() ?? $request->ip()))
             : Limit::perMinute(120)->by('write:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
-        RateLimiter::for('public-auth', static fn (Request $request): Limit => Limit::perMinute(20)->by('auth:'.$request->ip()));
+        RateLimiter::for('public-auth', static fn (Request $request): Limit => Limit::perMinute(config('erp.auth_requests_per_minute'))->by('auth:'.$request->ip()));
 
         // Emails cost money and can be used to harass, so limit them per address too.
         RateLimiter::for('password-email', static fn (Request $request): array => [

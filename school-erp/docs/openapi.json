@@ -94,7 +94,7 @@
                                             "properties": {
                                                 "recovery_codes": {
                                                     "type": "array",
-                                                    "items": []
+                                                    "items": {}
                                                 },
                                                 "token": {
                                                     "type": [
@@ -292,7 +292,7 @@
                                             "properties": {
                                                 "recovery_codes": {
                                                     "type": "array",
-                                                    "items": []
+                                                    "items": {}
                                                 }
                                             },
                                             "required": [
@@ -648,7 +648,7 @@
                     }
                 },
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "`BranchResource`",
                         "content": {
                             "application/json": {
@@ -5728,8 +5728,9 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "type": "array",
-                                            "items": []
+                                            "type": "object",
+                                            "additionalProperties": true,
+                                            "description": "Setting key to value, e.g. `school_day.start`."
                                         }
                                     },
                                     "required": [
@@ -5772,8 +5773,9 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "type": "array",
-                                            "items": []
+                                            "type": "object",
+                                            "additionalProperties": true,
+                                            "description": "Setting key to value, e.g. `school_day.start`."
                                         }
                                     },
                                     "required": [
@@ -6205,7 +6207,7 @@
                                                         "object",
                                                         "null"
                                                     ],
-                                                    "additionalProperties": []
+                                                    "additionalProperties": {}
                                                 }
                                             },
                                             "required": [
@@ -6455,7 +6457,7 @@
                                                         "object",
                                                         "null"
                                                     ],
-                                                    "additionalProperties": []
+                                                    "additionalProperties": {}
                                                 }
                                             },
                                             "required": [
@@ -6710,14 +6712,14 @@
                             "array",
                             "null"
                         ],
-                        "items": []
+                        "items": {}
                     },
                     "after": {
                         "type": [
                             "array",
                             "null"
                         ],
-                        "items": []
+                        "items": {}
                     },
                     "ip_address": {
                         "type": [
@@ -6922,7 +6924,7 @@
                     },
                     "role_ids": {
                         "type": "array",
-                        "items": []
+                        "items": {}
                     },
                     "state": {
                         "type": "string"
@@ -7350,8 +7352,30 @@
                         "type": "string"
                     },
                     "limits": {
-                        "type": "array",
-                        "items": []
+                        "type": "object",
+                        "properties": {
+                            "students": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "null means no limit."
+                            },
+                            "staff": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "null means no limit."
+                            },
+                            "branches": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "null means no limit."
+                            }
+                        }
                     },
                     "price_monthly": {
                         "type": [
@@ -7441,7 +7465,7 @@
                     },
                     "permissions": {
                         "type": "array",
-                        "items": []
+                        "items": {}
                     },
                     "members_count": {
                         "type": "string"
@@ -8005,7 +8029,7 @@
                     },
                     "permissions": {
                         "type": "array",
-                        "items": []
+                        "items": {}
                     },
                     "justification": {
                         "type": "string"
@@ -8309,12 +8333,10 @@
                 "type": "object",
                 "properties": {
                     "settings": {
-                        "type": "array",
-                        "description": "Keys contain dots, which Laravel reads as nesting, so each value is checked on its own.",
-                        "items": {
-                            "type": "string"
-                        },
-                        "minItems": 1
+                        "type": "object",
+                        "additionalProperties": true,
+                        "description": "Setting key to value, e.g. `school_day.start`.",
+                        "minProperties": 1
                     }
                 },
                 "required": [

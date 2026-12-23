@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Support\PermissionCatalogue;
 use App\Domain\Identity\Support\RoleCatalogue;
+use Spatie\Permission\PermissionRegistrar;
 
 $codes = fn ($test, string $email): array => $test->api('GET', 'auth/me', as: $email)->json('data.active_school.permissions');
 
@@ -62,4 +63,17 @@ it('denies school users, owners included, on every platform route', function () 
         $this->api($route->methods()[0], $uri, as: 'owner@sunrise.test')->assertForbidden();
         $this->api($route->methods()[0], $uri)->assertStatus(401);
     }
+});
+
+it('never answers a permission check from a stale shared cache', function () {
+    // Fill Spatie's day-long cache, then change the rows underneath it, as a request that raced a commit would leave things.
+    app(PermissionRegistrar::class)->getPermissions();
+    $accountant = $this->role($this->sunrise(), 'accountant');
+    $viewer = DB::table('permissions')->where('name', 'member.view')->value('id');
+    $this->api('GET', 'members', as: 'accounts@sunrise.test')->assertForbidden();
+
+    DB::table('role_has_permissions')->insert(['role_id' => $accountant->id, 'permission_id' => $viewer]);
+    $this->api('GET', 'members', as: 'accounts@sunrise.test')->assertOk();
+    DB::table('role_has_permissions')->where(['role_id' => $accountant->id, 'permission_id' => $viewer])->delete();
+    $this->api('GET', 'members', as: 'accounts@sunrise.test')->assertForbidden();
 });

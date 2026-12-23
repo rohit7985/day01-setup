@@ -10,6 +10,7 @@ use Illuminate\Console\Command;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route as Routes;
+use stdClass;
 
 /**
  * Writes docs/openapi.json from the code. Adds what the generator cannot see: our
@@ -66,9 +67,37 @@ final class ExportOpenApi extends Command
             ],
         ];
 
-        File::put(base_path((string) $this->option('path')), json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
+        // Free-form maps, which PHP array types cannot tell apart from lists.
+        $settings = ['type' => 'object', 'additionalProperties' => true, 'description' => 'Setting key to value, e.g. `school_day.start`.'];
+        $limit = ['type' => ['integer', 'null'], 'description' => 'null means no limit.'];
+        $document['components']['schemas']['UpdateSettingsRequest']['properties']['settings'] = [...$settings, 'minProperties' => 1];
+        $document['components']['schemas']['PlanResource']['properties']['limits'] = [
+            'type' => 'object', 'properties' => ['students' => $limit, 'staff' => $limit, 'branches' => $limit],
+        ];
+
+        foreach (['get', 'put'] as $method) {
+            $document['paths']['/school/settings'][$method]['responses']['200']['content']['application/json']['schema']['properties']['data'] = $settings;
+        }
+
+        File::put(base_path((string) $this->option('path')), json_encode(self::keepEmptySchemas($document), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
         $this->info('Exported '.count($document['paths']).' paths.');
 
         return self::SUCCESS;
+    }
+
+    /** Decoding turned every empty schema `{}` into `[]`, which is not valid OpenAPI. */
+    private static function keepEmptySchemas(mixed $node): mixed
+    {
+        if (! is_array($node)) {
+            return $node;
+        }
+
+        foreach ($node as $key => $value) {
+            $node[$key] = $value === [] && in_array($key, ['items', 'schema', 'additionalProperties'], true)
+                ? new stdClass
+                : self::keepEmptySchemas($value);
+        }
+
+        return $node;
     }
 }

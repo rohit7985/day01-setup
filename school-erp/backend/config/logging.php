@@ -67,6 +67,13 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Development only: where MAIL_MAILER=log writes emails. Not redacted, or the links in them could not be opened.
+        'mail' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/'.env('MAIL_LOG_FILE', 'mail.log')),
+            'level' => 'debug',
+        ],
+
         'daily' => [
             'driver' => 'daily',
             'tap' => [RedactingTap::class],

@@ -19,6 +19,9 @@ return [
         'ip_lock_seconds' => 60,
     ],
 
+    // Every sign-in, reset and invitation request from one address. A whole school often shares one.
+    'auth_requests_per_minute' => (int) env('AUTH_REQUESTS_PER_MINUTE', 60),
+
     'support_grant_max_minutes' => 1440,
 
     // Upper bound of any list page (API_DOCUMENTATION §6).
